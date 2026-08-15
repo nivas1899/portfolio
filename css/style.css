@@ -45,7 +45,10 @@
 
   /* Space the fixed HUD occupies at each edge. Beat overlays pad by these
      so their content centres in the usable area, never under the chrome. */
-  --hud-top: 3.4rem;
+  /* Clears the floating nav rail (1rem gutter + 2.45rem pill + 1rem). Beats
+     pad themselves off this, so the rail can grow without any beat needing
+     to know its height. */
+  --hud-top: 4.8rem;
   --hud-bottom: 4.2rem;
 }
 
@@ -162,44 +165,220 @@ body::before {
 }
 
 /* ============================================================
-   NAV
+   NAV — floating pill rail
    ============================================================ */
+
+/* 1fr/auto/1fr, not space-between: the tab pill has to be centred on the
+   VIEWPORT, and space-between centres it on whatever gap is left over
+   between two side clusters that are never the same width. */
 #nav {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   z-index: 100;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
-  padding: 0.9rem var(--edge-pad);
-  background: rgba(10, 10, 10, 0.72);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--border);
+  gap: 1rem;
+  padding: 1rem var(--edge-pad);
+  /* The rail floats over the 3D stage with no bar behind it, so the empty
+     track between pills must not swallow clicks meant for the scene. */
+  pointer-events: none;
 }
 
+#nav > * { pointer-events: auto; }
+
+.pill {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgba(19, 19, 19, 0.78);
+  backdrop-filter: blur(14px) saturate(120%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+}
+
+#nav button:focus-visible,
+.nav-tab:focus-visible {
+  outline: 1px solid var(--border-bright);
+  outline-offset: 2px;
+}
+
+/* ---------- identity ---------- */
 .nav-brand {
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
-  letter-spacing: 0.12em;
-  color: var(--amber);
+  justify-self: start;
+  gap: 0.55rem;
+  padding: 0.6rem 1.05rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  color: var(--text-dim);
   text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Hairline divider rather than a slash or a dash: the stamp is a separate
+   piece of metadata, not part of the name. */
+.nav-brand-stamp {
+  padding-left: 0.65rem;
+  border-left: 1px solid var(--border);
+  color: var(--text-faint);
+  letter-spacing: 0.2em;
+}
+
+/* ---------- section tabs ---------- */
+.nav-tabs {
+  justify-self: center;
+  padding: 0.3rem;
+}
+
+/* Inner track exists purely so the glide's offsetParent has no border and no
+   padding — offsetLeft measured against a bordered box is off by the border
+   width, and the pill needs both. */
+.nav-tabs-inner {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.1rem;
 }
 
-.nav-tag {
-  font-size: 0.7rem;
-  letter-spacing: 0.2em;
+.nav-tab {
+  position: relative;
+  z-index: 1;
+  border: 0;
+  background: none;
+  padding: 0.42rem 1.05rem;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.06em;
   color: var(--text-faint);
-  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.28s ease;
 }
 
-@media (max-width: 560px) {
-  .nav-tag { display: none; }
+.nav-tab:hover { color: var(--text-dim); }
+.nav-tab.is-active { color: var(--bg); }
+
+/* ONE pill that travels between tabs, not a background on each tab — the
+   travel is what reads as "same control, new position". */
+.nav-tab-glide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--text);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A section that has no beat in the sequence yet. Dimmed and ringed rather
+   than hidden, so the rail shows the whole structure while it is being
+   built instead of growing tabs one at a time. */
+.nav-tab.is-pending,
+.nav-tab.is-pending:hover {
+  color: #6e6e6e;
+  cursor: default;
+}
+
+.nav-tab.is-pending::after {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin-left: 0.5rem;
+  vertical-align: 0.1em;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+
+/* ---------- telemetry + controls ---------- */
+.nav-utility {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.nav-readout {
+  padding: 0.6rem 1rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+/* Tabular figures plus a reserved column: the readout changes every frame
+   while the camera is moving, and a proportional number would shunt the two
+   pills beside it left and right as the digit count changed. */
+#navReadoutValue {
+  display: inline-block;
+  min-width: 3.2ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Explicit margin, not whitespace between the spans: the pill is a flex
+   container, so a literal space in the markup is not rendered and the value
+   would butt straight against its unit. */
+.nav-readout-unit {
+  margin-left: 0.35ch;
+  color: var(--text-faint);
+}
+
+.nav-icon-btn,
+.nav-avatar {
+  justify-content: center;
+  width: 2.45rem;
+  height: 2.45rem;
+  padding: 0;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: color 0.25s ease, border-color 0.25s ease;
+}
+
+.nav-icon-btn:hover,
+.nav-avatar:hover {
+  color: var(--text);
+  border-color: var(--border-bright);
+}
+
+.nav-icon-btn svg { width: 15px; height: 15px; }
+
+/* Icon carries both states and swaps which half is drawn, so the speaker
+   body never re-renders and the toggle reads as one object changing. */
+.nav-icon-btn .icon-waves { opacity: 0; }
+.nav-icon-btn.is-on .icon-waves { opacity: 1; }
+.nav-icon-btn.is-on .icon-mute { opacity: 0; }
+.nav-icon-btn.is-on { color: var(--text); }
+
+.nav-avatar {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text);
+  background: rgba(38, 38, 38, 0.85);
+}
+
+/* ---------- rail responsiveness ----------
+   Shed the optional pieces outward-in: the stamp first, then the velocity
+   readout, then the name — the tabs are the only part that must survive. */
+@media (max-width: 1080px) {
+  .nav-brand-stamp { display: none; }
+}
+
+@media (max-width: 900px) {
+  .nav-readout { display: none; }
+}
+
+@media (max-width: 720px) {
+  #nav { grid-template-columns: auto 1fr auto; gap: 0.6rem; }
+  .nav-brand span:not(.dot) { display: none; }
+  .nav-brand { padding: 0.6rem 0.75rem; }
+  .nav-tab { padding: 0.42rem 0.7rem; font-size: 0.68rem; }
 }
 
 .nav-brand .dot {
@@ -1330,46 +1509,9 @@ header.hero {
   color: var(--text-dim);
 }
 
-/* ============================================================
-   COMMUNITY / WALL
-   ============================================================ */
-.wall {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.6rem;
-  justify-content: center;
-  padding-top: 1rem;
-}
-
-.polaroid {
-  width: 190px;
-  background: #efe6d0;
-  color: #14120d;
-  padding: 0.7rem 0.7rem 1rem;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
-  opacity: 0;
-  transform: translateY(40px) rotate(0deg);
-  font-family: var(--font-mono);
-}
-
-.polaroid .swatch {
-  height: 120px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.8rem;
-  color: #14120d;
-  background: linear-gradient(135deg, var(--gold), var(--amber));
-}
-
-.polaroid .caption {
-  font-size: 0.72rem;
-  margin-top: 0.6rem;
-  line-height: 1.4;
-}
+/* The Community / "wall of work" polaroid styles lived here. The section is
+   cut from the site (the rail carries Dashboard / Projects / AI only), so
+   the rules went with it rather than sitting unreferenced. */
 
 /* ============================================================
    MANIFESTO

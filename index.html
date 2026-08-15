@@ -25,9 +25,52 @@
 <!-- Fixed HUD frame. Every element is anchored to one of four corners on a
      shared --edge-pad gutter, so the chrome reads as a single aligned frame
      around the 3D stage rather than four unrelated floating labels. -->
-<nav id="nav">
-  <div class="nav-brand"><span class="dot"></span> NIVAS B. // FILE ACTIVE</div>
-  <div class="nav-tag mono">PORTFOLIO — 2K26</div>
+<!-- Top rail. Three floating pills on one row rather than a full-width bar:
+     identity left, section tabs centre, telemetry and controls right. The
+     rail itself is pointer-transparent so only the pills catch clicks. -->
+<nav id="nav" aria-label="Site">
+  <!-- The pulsing dot is the "file active" tell the old text label spelled
+       out, and the 2K26 stamp moved in here when the top-right corner became
+       the telemetry cluster. -->
+  <div class="nav-brand pill mono">
+    <span class="dot" aria-hidden="true"></span>
+    <span>Nivas B.</span>
+    <span class="nav-brand-stamp" aria-hidden="true">2K26</span>
+  </div>
+
+  <!-- data-beat names a SEQUENCE id in main.js. A tab whose id is not in the
+       sequence yet renders as pending instead of as a dead control, so the
+       rail can carry the finished structure while beats are still being
+       built — adding the beat is what switches the tab on. -->
+  <div class="nav-tabs pill" role="group" aria-label="Jump to section">
+    <div class="nav-tabs-inner">
+      <span class="nav-tab-glide" id="navTabGlide" aria-hidden="true"></span>
+      <button class="nav-tab" type="button" data-beat="hero">Dashboard</button>
+      <button class="nav-tab" type="button" data-beat="projects">Projects</button>
+      <button class="nav-tab" type="button" data-beat="ai">AI</button>
+    </div>
+  </div>
+
+  <div class="nav-utility">
+    <!-- Scroll velocity off the virtual scroll engine. Decorative telemetry,
+         so it is hidden from assistive tech rather than announced on every
+         frame it changes. -->
+    <div class="nav-readout pill mono" id="navReadout" aria-hidden="true">
+      <span id="navReadoutValue">0</span><span class="nav-readout-unit">px/s</span>
+    </div>
+
+    <button class="nav-icon-btn pill" id="navSound" type="button"
+            aria-pressed="false" aria-label="Ambient sound: off">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+           stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M11 5 6.5 9H3v6h3.5L11 19V5Z"/>
+        <g class="icon-waves"><path d="M15 9.5a4 4 0 0 1 0 5"/><path d="M17.8 7a8 8 0 0 1 0 10"/></g>
+        <g class="icon-mute"><path d="m16.8 9.8 4.4 4.4"/><path d="m21.2 9.8-4.4 4.4"/></g>
+      </svg>
+    </button>
+
+    <button class="nav-avatar pill" id="navAvatar" type="button" aria-label="Jump to contact">N</button>
+  </div>
 </nav>
 
 <div class="hud-bottom">

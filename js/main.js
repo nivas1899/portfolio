@@ -197,10 +197,21 @@ const TOTAL = window.innerHeight * 19;
 let targetY = 0;
 let currentY = 0;
 
+/* A nav-driven flight tween owns currentY while it runs. Any direct input
+   has to take the controls back, otherwise the tween keeps writing over the
+   user's own scrolling until it finishes. */
+let navFlight = null;
+function cancelNavFlight() {
+  if (!navFlight) return;
+  navFlight.kill();
+  navFlight = null;
+}
+
 window.addEventListener(
   'wheel',
   (e) => {
     e.preventDefault();
+    cancelNavFlight();
     targetY = clamp(targetY + e.deltaY, 0, TOTAL);
   },
   { passive: false }
@@ -214,6 +225,7 @@ window.addEventListener(
     if (touchStartY === null) return;
     const dy = touchStartY - e.touches[0].clientY;
     touchStartY = e.touches[0].clientY;
+    cancelNavFlight();
     targetY = clamp(targetY + dy * 2.6, 0, TOTAL);
   },
   { passive: true }
@@ -226,8 +238,44 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === 'Home') targetY = 0;
   else if (e.key === 'End') targetY = TOTAL;
   else return;
+  cancelNavFlight();
   e.preventDefault();
 });
+
+/* Where a beat is best READ, not where it starts — a text layer at its
+   framed keyframe, an overlay just after its fade-in completes. Derived from
+   the generated windows so it stays correct when spans are reweighted. */
+function beatAnchor(ph) {
+  if (!ph) return 0;
+  if (ph.kind === 'text') return ph.pFit;
+  const w = ph.htmlWin;
+  return w.start + Math.min(FADE * 1.6, (w.end - w.start) * 0.35);
+}
+
+/* Fly to a progress value under power instead of cutting to it. The camera
+   is the page's whole sense of place, so a hard jump reads as a different
+   site loading; duration scales with distance so a short hop is not padded
+   out to the same length as a full-page traverse. */
+function flyTo(p) {
+  const dest = clamp(p, 0, 1) * TOTAL;
+  cancelNavFlight();
+  if (prefersReduced) {
+    targetY = currentY = dest;
+    update(dest / TOTAL);
+    return;
+  }
+  const proxy = { y: currentY };
+  const dist = Math.abs(dest - currentY) / TOTAL;
+  navFlight = gsap.to(proxy, {
+    y: dest,
+    duration: clamp(0.75 + dist * 1.7, 0.75, 2.3),
+    ease: 'power2.inOut',
+    /* Both values move together: leaving targetY behind would make the
+       easing loop in tick() drag the camera straight back on completion. */
+    onUpdate() { targetY = currentY = proxy.y; },
+    onComplete() { navFlight = null; },
+  });
+}
 
 /* Lerp factor for easing currentY toward targetY. This is the other half of
    how fast the page FEELS, independent of distance: at a high factor the
@@ -715,6 +763,203 @@ const progressFill = document.getElementById('progressFill');
 const progressReadout = document.getElementById('progressReadout');
 
 /* =============================================================
+   5b. NAV RAIL — section tabs, velocity readout, ambient sound
+   ============================================================= */
+
+/* ---- section tabs ----
+   Each tab resolves its data-beat against the SEQUENCE. Resolving is the
+   ONLY switch: a tab whose beat does not exist yet goes pending, and adding
+   that beat to the SEQUENCE later is all it takes to make the tab live. */
+const tabsInner = document.querySelector('.nav-tabs-inner');
+const tabGlide = document.getElementById('navTabGlide');
+
+const NAV_TABS = Array.from(document.querySelectorAll('.nav-tab')).map((el) => {
+  const phase = SEQUENCE.find((ph) => ph.id === el.dataset.beat) || null;
+  if (!phase) {
+    el.classList.add('is-pending');
+    el.disabled = true;
+    el.title = 'Not built yet';
+  } else {
+    el.addEventListener('click', () => flyTo(beatAnchor(phase)));
+  }
+  return { el, phase };
+});
+
+const LIVE_TABS = NAV_TABS.filter((t) => t.phase);
+let activeTab = null;
+
+/* Measured off offsetLeft/offsetWidth rather than getBoundingClientRect:
+   the inner track is deliberately unbordered and unpadded, so these are
+   already the exact numbers the glide's transform needs, and they are not
+   affected by the pill's own backdrop blur or by page scale. */
+function moveGlide(animate) {
+  if (!activeTab) {
+    gsap.to(tabGlide, { opacity: 0, duration: 0.2, overwrite: true });
+    return;
+  }
+  const el = activeTab.el;
+  gsap.to(tabGlide, {
+    x: el.offsetLeft,
+    width: el.offsetWidth,
+    opacity: 1,
+    duration: animate && !prefersReduced ? 0.42 : 0,
+    ease: 'power3.out',
+    overwrite: true,
+  });
+}
+
+function setActiveTab(tab, animate) {
+  activeTab = tab;
+  NAV_TABS.forEach((t) => {
+    const on = t === tab;
+    t.el.classList.toggle('is-active', on);
+    if (on) t.el.setAttribute('aria-current', 'true');
+    else t.el.removeAttribute('aria-current');
+  });
+  moveGlide(animate);
+}
+
+function updateNavTabs(p) {
+  /* Last live tab whose beat we have entered. Start-only test, same reason
+     as the section indicator: testing the end as well leaves p=1 unmatched. */
+  let next = LIVE_TABS[0] || null;
+  LIVE_TABS.forEach((t) => { if (p >= t.phase.p0) next = t; });
+  if (next !== activeTab) setActiveTab(next, true);
+}
+
+setActiveTab(LIVE_TABS[0] || null, false);
+/* Tab widths change when the webfont swaps in, which would leave the glide
+   sized to the fallback's metrics for the rest of the session. */
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(() => moveGlide(false));
+}
+
+document.getElementById('navAvatar').addEventListener('click', () => {
+  const contact = SEQUENCE.find((ph) => ph.id === 'contact');
+  if (contact) flyTo(beatAnchor(contact));
+});
+
+/* ---- velocity readout ----
+   Reads the eased currentY, not the raw input, so the number is the speed
+   the camera is actually travelling — it keeps counting down through the
+   glide after the wheel stops, which is the whole point of showing it. */
+const navReadoutValue = document.getElementById('navReadoutValue');
+let velSmoothed = 0;
+let velShown = -1;
+let velPrevY = 0;
+let velPrevT = performance.now();
+
+function updateVelocity() {
+  const now = performance.now();
+  const dt = Math.max(now - velPrevT, 1) / 1000;
+  const inst = Math.abs(currentY - velPrevY) / dt;
+  velPrevY = currentY;
+  velPrevT = now;
+  velSmoothed += (inst - velSmoothed) * 0.16;
+  if (velSmoothed < 0.5) velSmoothed = 0;
+
+  const shown = Math.round(velSmoothed);
+  if (shown === velShown) return; // avoid a DOM write on every idle frame
+  velShown = shown;
+  navReadoutValue.textContent = String(shown);
+}
+
+/* ---- ambient sound ----
+   Synthesised rather than loaded: a low detuned drone plus a band of noise,
+   which is all the starfield needs and costs no asset. Starts silent and
+   only builds on the first click, both because autoplay is blocked without
+   a gesture and because sound should never be the default on a portfolio. */
+const soundBtn = document.getElementById('navSound');
+const AMBIENT_GAIN = 0.085;
+let audioCtx = null;
+let audioBus = null;
+let soundOn = false;
+
+function buildAmbient() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return false;
+
+  audioCtx = new Ctx();
+  audioBus = audioCtx.createGain();
+  audioBus.gain.value = 0;
+  audioBus.connect(audioCtx.destination);
+
+  const lp = audioCtx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 420;
+  lp.Q.value = 0.7;
+  lp.connect(audioBus);
+
+  /* A1 / E2 / A2 — a bare fifth-and-octave stack, no third, so the bed has
+     no key to clash with and reads as a hum rather than as music. */
+  [[55, 0.5], [82.4, 0.22], [110, 0.1]].forEach(([freq, level], i) => {
+    const osc = audioCtx.createOscillator();
+    osc.type = i === 2 ? 'triangle' : 'sine';
+    osc.frequency.value = freq;
+    osc.detune.value = (i - 1) * 7; // slight spread; perfectly tuned reads as synthetic
+    const g = audioCtx.createGain();
+    g.gain.value = level;
+    osc.connect(g).connect(lp);
+    osc.start();
+
+    /* Sub-audio LFO on each voice's gain, all at different rates so they
+       never re-phase — a flat drone gets noticed and then resented. */
+    const lfo = audioCtx.createOscillator();
+    lfo.frequency.value = 0.03 + i * 0.017;
+    const lfoDepth = audioCtx.createGain();
+    lfoDepth.gain.value = level * 0.5;
+    lfo.connect(lfoDepth).connect(g.gain);
+    lfo.start();
+  });
+
+  const len = Math.floor(audioCtx.sampleRate * 4);
+  const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+
+  const noise = audioCtx.createBufferSource();
+  noise.buffer = buf;
+  noise.loop = true;
+  const bp = audioCtx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = 1100;
+  bp.Q.value = 0.6;
+  const ng = audioCtx.createGain();
+  ng.gain.value = 0.012;
+  noise.connect(bp).connect(ng).connect(audioBus);
+  noise.start();
+
+  return true;
+}
+
+function setSound(on) {
+  if (on && !audioCtx && !buildAmbient()) return;
+  if (!audioCtx) return;
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+
+  const t = audioCtx.currentTime;
+  audioBus.gain.cancelScheduledValues(t);
+  audioBus.gain.setValueAtTime(audioBus.gain.value, t);
+  /* Ramped, not switched: an exponential-approach on the master bus is the
+     difference between the bed appearing and the page clicking at you. */
+  audioBus.gain.setTargetAtTime(on ? AMBIENT_GAIN : 0, t, on ? 0.9 : 0.35);
+
+  soundOn = on;
+  soundBtn.classList.toggle('is-on', on);
+  soundBtn.setAttribute('aria-pressed', String(on));
+  soundBtn.setAttribute('aria-label', on ? 'Ambient sound: on' : 'Ambient sound: off');
+}
+
+soundBtn.addEventListener('click', () => setSound(!soundOn));
+
+/* Tab-away should not leave a drone playing behind another tab. */
+document.addEventListener('visibilitychange', () => {
+  if (!audioCtx || !soundOn) return;
+  if (document.hidden) audioCtx.suspend();
+  else audioCtx.resume();
+});
+
+/* =============================================================
    6. BRANCH INTERNALS
    ============================================================= */
 
@@ -938,6 +1183,7 @@ function update(p) {
     ph.node.style.pointerEvents = op > 0.5 ? 'auto' : 'none';
   });
   sectionIndicatorLabel.textContent = activeLabel;
+  updateNavTabs(p);
 
   scrollCue.style.opacity = clamp(1 - p / 0.035, 0, 1);
   progressFill.style.transform = `scaleX(${p})`;
@@ -951,9 +1197,14 @@ function update(p) {
 }
 
 function tick() {
-  currentY += (targetY - currentY) * EASE;
-  if (Math.abs(targetY - currentY) < 0.05) currentY = targetY;
+  /* While a nav flight is running the tween owns currentY outright —
+     easing toward targetY as well would fight it for the same value. */
+  if (!navFlight) {
+    currentY += (targetY - currentY) * EASE;
+    if (Math.abs(targetY - currentY) < 0.05) currentY = targetY;
+  }
   update(TOTAL > 0 ? clamp(currentY / TOTAL, 0, 1) : 0);
+  updateVelocity();
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
@@ -973,6 +1224,9 @@ window.addEventListener('resize', () => {
   /* Card heights change with the copy's wrapping, so the rail has to be
      re-measured before the next frame pans to a stale offset. */
   cardCenters = null;
+  /* Tab padding and font-size step down at breakpoints, so the glide is
+     re-measured too — it is the one element sized in absolute pixels. */
+  moveGlide(false);
   if (!sceneReady) return;
   renderer.setSize(window.innerWidth, window.innerHeight);
   camera.aspect = window.innerWidth / window.innerHeight;
