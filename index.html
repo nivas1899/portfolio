@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nivas — Cyber Security Researcher &amp; Bug Bounty Hunter</title>
+<!-- Recruiters and ATS keyword-match on the title/description pair before a
+     single pixel renders, and this page's headline copy lives in WebGL where
+     no crawler can read it — so the role, the specialisms and the tooling all
+     have to be stated here in plain text. -->
+<meta name="description" content="Nivas — Cyber Security Researcher, Bug Bounty Hunter and CTF player. Third-year B.E. CSE (Cyber Security) at KSR College of Engineering. 10+ accepted reports on Bugcrowd, 60+ on private programs, $1000+ in bounties. Focused on Cloud Security and Red Teaming. Web and API penetration testing, OWASP Top 10, Burp Suite, Nmap, Nuclei, Linux, Python.">
+<meta name="keywords" content="Cyber Security Researcher, Bug Bounty Hunter, Penetration Tester, Cloud Security, Red Teaming, OWASP Top 10, Web Application Security, API Security, Burp Suite, CTF Player, KSR College of Engineering">
+<meta property="og:title" content="Nivas — Cyber Security Researcher &amp; Bug Bounty Hunter">
+<meta property="og:description" content="Third-year B.E. CSE (Cyber Security). 10+ Bugcrowd reports, 60+ private-program reports, $1000+ in bounties. Focused on Cloud Security and Red Teaming.">
+<meta property="og:type" content="profile">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<canvas id="webglBg"></canvas>
+
+<!-- Fixed HUD frame. Every element is anchored to one of four corners on a
+     shared --edge-pad gutter, so the chrome reads as a single aligned frame
+     around the 3D stage rather than four unrelated floating labels. -->
+<nav id="nav">
+  <div class="nav-brand"><span class="dot"></span> NIVAS B. // FILE ACTIVE</div>
+  <div class="nav-tag mono">PORTFOLIO — 2K26</div>
+</nav>
+
+<div class="hud-bottom">
+  <div class="section-indicator mono"><span>SECTION</span> <strong id="sectionIndicatorLabel">PROFILE</strong></div>
+  <div class="progress mono">
+    <span class="progress-track"><span class="progress-fill" id="progressFill"></span></span>
+    <span class="progress-readout" id="progressReadout">000</span>
+  </div>
+</div>
+
+<div class="hero-scroll-cue" id="scrollCue"><span class="line"></span> SCROLL TO FLY</div>
+
+<!-- The big headline text (name, section titles, manifesto line) is
+     rendered as real 3D objects inside the WebGL scene (see main.js) —
+     the camera flies toward and past it in Z-space, same as dungyov.com.
+     These sr-only elements keep the same content available to screen
+     readers / search engines since it no longer exists as visible HTML. -->
+<h1 class="sr-only">
+  Nivas — Cyber Security Researcher, Bug Hunter and CTF Player.
+  Third-year B.E. Computer Science Engineering (Cyber Security) at
+  KSR College of Engineering. Focused on Cloud Security and Red Teaming.
+</h1>
+
+<div id="scrollWrapper">
+
+<!-- The profile copy is split across two overlays sitting either side of the
+     "SECURITY RESEARCHER / IN TRAINING" 3D layer, so the flight alternates
+     between type you fly through and copy you stop to read, instead of
+     parking every profile detail on one static screen. -->
+<header class="hero finish-amber beat" id="hero">
+  <div class="section-kicker">Profile</div>
+  <!-- Photo and copy fly in from opposite sides as the beat opens. The photo
+       is optional by design: if assets/college.jpg is missing the onerror
+       handler drops it and the copy re-centres, so the page never ships a
+       broken image frame. -->
+  <div class="profile-split stage" id="profileSplit">
+    <figure class="profile-photo" id="profilePhoto">
+      <img src="assets/college.webp" width="573" height="430" loading="lazy"
+           alt="The main portico of KSR College of Engineering"
+           onerror="document.getElementById('profileSplit').classList.add('no-photo')">
+      <figcaption>KSR College of Engineering</figcaption>
+    </figure>
+
+    <!-- Degree, institution and year are the three things a recruiter looks
+         for first on a fresher's page, so they get their own typographic
+         moment rather than being one chip among many. -->
+    <div class="profile-copy">
+      <p class="profile-degree">B.E. Computer Science Engineering</p>
+      <p class="profile-spec">Cyber Security</p>
+
+      <!-- Labelled rows rather than a run of centred lines: a recruiter
+           scanning for institution and year finds them on a fixed left edge
+           instead of having to read the sentence to work out which is which. -->
+      <dl class="profile-meta">
+        <div class="profile-meta-row">
+          <dt>Institution</dt>
+          <dd>KSR College of Engineering</dd>
+        </div>
+        <div class="profile-meta-row">
+          <dt>Year</dt>
+          <dd>Third Year</dd>
+        </div>
+        <div class="profile-meta-row">
+          <dt>Focus</dt>
+          <dd>Cloud Security &amp; Red Teaming</dd>
+        </div>
+      </dl>
+
+      <ul class="hero-tags">
+        <li class="hero-tag">Bug Bounty Hunter</li>
+        <li class="hero-tag">Web &amp; API Pentesting</li>
+        <li class="hero-tag">CTF Player</li>
+      </ul>
+    </div>
+  </div>
+</header>
+
+<section class="finish-amber beat" id="intro">
+  <div class="section-kicker">Focus &amp; toolset</div>
+  <p class="statement">
+    I hunt web and API vulnerabilities on live scopes — access control, business
+    logic, and the flaws that only show up when you understand what the feature
+    was <em>meant</em> to do. Now taking that into cloud security and red teaming.
+  </p>
+  <!-- A flat keyword row, not prose: a recruiter skimming a fresher portfolio
+       is pattern-matching for named skills and tools, and buried keywords in a
+       paragraph do not survive that skim. -->
+  <ul class="keyword-row">
+    <li>Web &amp; API Pentesting</li>
+    <li>OWASP Top 10</li>
+    <li>Access Control / IDOR</li>
+    <li>Business Logic</li>
+    <li>Cloud Security</li>
+    <li>Red Teaming</li>
+    <li>Burp Suite</li>
+    <li>Nmap</li>
+    <li>Nuclei</li>
+    <li>Linux</li>
+    <li>Python</li>
+  </ul>
+</section>
+
+<section class="finish-cosmic beat" id="branch">
+  <h2 class="sr-only">Every root kept, every dead end left on the tree.</h2>
+  <div class="section-kicker">The branch — how I got here</div>
+
+  <!-- Grid, not absolute percentages. Each row is [card | node | pruned note]
+       (mirrored on alternate rows), so rows size to their own content and
+       cannot overlap each other or the trunk no matter how long the copy
+       runs or how short the viewport is. The trunk is the only absolutely
+       positioned element, and it only ever runs down the centre column. -->
+  <!-- .branch-viewport is the camera's frame; #branchStage is the rig it
+       flies over. JS pans, banks and pushes the rig so each card is brought
+       to centre in turn, then clips whatever leaves the frame. -->
+  <div class="branch-viewport stage">
+  <div class="branch-stage" id="branchStage">
+    <div class="trunk" id="trunk"></div>
+
+    <ol class="branch-list">
+      <li class="branch-row left">
+        <div class="milestone" data-milestone>
+          <div class="milestone-index">01</div>
+          <div class="milestone-title">B.E. CSE — Cyber Security, KSR College of Engineering</div>
+          <div class="milestone-desc">Chose the security track deliberately, not by default. Now in third year.</div>
+        </div>
+        <span class="node" data-node></span>
+        <p class="pruned" data-pruned>pruned: first scans, no real findings</p>
+      </li>
+
+      <li class="branch-row right">
+        <div class="milestone" data-milestone>
+          <div class="milestone-index">02</div>
+          <div class="milestone-title">Built the fundamentals on TryHackMe</div>
+          <div class="milestone-desc">100+ rooms, top 3% worldwide — networking, Linux and web exploitation before touching a live scope.</div>
+        </div>
+        <span class="node" data-node></span>
+        <p class="pruned" data-pruned>pruned: false positive, discarded</p>
+      </li>
+
+      <li class="branch-row left">
+        <div class="milestone" data-milestone>
+          <div class="milestone-index">03</div>
+          <div class="milestone-title">First accepted reports on Bugcrowd</div>
+          <div class="milestone-desc">10+ accepted submissions on public programs — access control, IDOR and business-logic findings.</div>
+        </div>
+        <span class="node" data-node></span>
+        <p class="pruned" data-pruned>pruned: duplicate report</p>
+      </li>
+
+      <li class="branch-row right">
+        <div class="milestone" data-milestone>
+          <div class="milestone-index">04</div>
+          <div class="milestone-title">Invited to private programs</div>
+          <div class="milestone-desc">60+ reports on private scopes, $1000+ earned in bounties. Built Bugspace Pro to run my own triage workflow.</div>
+        </div>
+        <span class="node" data-node></span>
+        <p class="pruned" data-pruned>pruned: wrong assumption, re-tested</p>
+      </li>
+
+      <li class="branch-row left">
+        <div class="milestone" data-milestone>
+          <div class="milestone-index">05</div>
+          <div class="milestone-title">Now — cloud security &amp; red teaming</div>
+          <div class="milestone-desc">Taking the same methodology into cloud misconfiguration and offensive red-team work.</div>
+        </div>
+        <span class="node" data-node></span>
+        <p class="pruned" data-pruned>in progress: cloud &amp; red-team labs</p>
+      </li>
+    </ol>
+  </div>
+  </div>
+</section>
+
+<!-- Manifesto's entire content is its headline, which lives in the 3D scene.
+     It has no HTML overlay on purpose — giving it one produced a near-empty
+     screen during the overlay window, since the 3D line is gated off by then. -->
+<section class="finish-cosmic beat" id="manifesto">
+  <h2 class="sr-only">I'd rather show real findings than imagined ones.</h2>
+</section>
+
+<!-- Closing beat is written as a student looking for a way in, not as a
+     professional touting for work — "Let's talk" is agency/freelancer voice
+     and reads as overclaiming on a third-year's page. -->
+<footer class="finish-amber beat" id="contact">
+  <div class="section-kicker">Open to security internships</div>
+  <h2 class="contact-heading">Where to find me.</h2>
+  <p class="contact-note">
+    Third-year Cyber Security student, hunting live scopes on the side. If
+    you're taking on interns — or you just want to compare notes on a target —
+    my inbox is open.
+  </p>
+  <div class="contact-links">
+    <a class="contact-primary" href="mailto:nivasb023@gmail.com">nivasb023@gmail.com</a>
+    <a href="https://github.com/nivas1899" target="_blank" rel="noopener">github.com/nivas1899</a>
+    <a href="https://tryhackme.com/p/nivx18" target="_blank" rel="noopener">tryhackme.com/p/nivx18</a>
+    <a href="https://bugcrowd.com/h/nivxz" target="_blank" rel="noopener">bugcrowd.com/h/nivxz</a>
+  </div>
+  <div class="contact-footline mono">INDIA · EARTH — STILL LEARNING</div>
+</footer>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FontLoader.js"></script>
+<!-- Fat-line pipeline. WebGL silently ignores linewidth on LineBasicMaterial
+     (always 1px), which renders outlined type as an invisible hairline once
+     the camera pulls it up to full-screen size. LineMaterial draws strokes as
+     screen-space quads, so the outline holds a real weight at any zoom.
+     Load order matters: geometry and material before LineSegments2. -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineSegmentsGeometry.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineMaterial.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineSegments2.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+# Un-cropped source photo. It carries a third-party ("collegedunia") watermark
+# and is not ours to redistribute — the cropped, graded derivative the site
+# actually loads is committed at assets/college.webp instead.
+13947_KSRCE_New.webp
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# Local build/session notes, not part of the site
+logs/

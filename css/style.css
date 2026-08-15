@@ -1,0 +1,1458 @@
+/* ============================================================
+   Nivas Babu — Security Researcher Portfolio
+   Design system: pure black/white/grey monochrome, cloned from
+   dungyov.com's actual palette — emphasis comes from outline vs
+   solid type and brightness, never from hue.
+   ============================================================ */
+
+:root {
+  /* base */
+  --bg: #0a0a0a;
+  --bg-cosmic: #0a0a0a;
+  --panel: #131313;
+  --panel-cosmic: #131313;
+  --border: #3a3a3a;
+  --border-cosmic: #424242;
+  --border-bright: #f5f5f5;
+
+  /* accents — grayscale only, differentiated by brightness */
+  --amber: #f5f5f5;
+  --amber-dim: #909090;
+  --amber-glow: rgba(245, 245, 245, 0.18);
+  --gold: #e2e2e2;
+  --cosmic: #ededed;
+  --cosmic-dim: #6a6a6a;
+  --rust: #a2a2a2;
+  --green: #f5f5f5;
+
+  /* Text tones sit deliberately high on the ramp. The page is pure black
+     with a starfield behind every overlay, so mid-greys that read fine on a
+     solid panel go muddy here — body copy needs to be much closer to white
+     than a light-background design would use. */
+  --text: #f7f7f7;
+  --text-dim: #bcbcbc;
+  --text-faint: #808080;
+
+  /* type */
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Courier New', monospace;
+  --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+
+  /* rhythm */
+  --section-pad: clamp(1.5rem, 4vw, 3rem);
+  --edge-pad: clamp(1.25rem, 5vw, 4rem);
+  --radius: 2px;
+
+  /* Space the fixed HUD occupies at each edge. Beat overlays pad by these
+     so their content centres in the usable area, never under the chrome. */
+  --hud-top: 3.4rem;
+  --hud-bottom: 4.2rem;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* Native scrolling is disabled — wheel/touch/keys are captured in JS and
+   drive a virtual progress value instead, matching dungyov.com's actual
+   mechanic (confirmed directly: window.scrollY never changes there). The
+   big headline text now lives as real 3D objects in the WebGL scene, so
+   HTML "sections" no longer stack in a scrollable column — each is a
+   fixed full-viewport overlay ("beat") that fades in/out by progress
+   zone instead, same as dungyov's DOM (which has no per-section divs
+   at all — confirmed by inspecting its live tree). */
+html, body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+#scrollWrapper {
+  position: relative;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.beat {
+  position: fixed;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+::selection { background: var(--amber); color: #0a0a0a; }
+
+a { color: inherit; text-decoration: none; }
+
+img { max-width: 100%; display: block; }
+
+.mono { font-family: var(--font-mono); }
+
+/* ---------- WebGL starfield — real 3D scene behind the page ---------- */
+#webglBg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* ---------- orbit ring — curved repeating text, dungyov-style ---------- */
+.orbit-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(85vw, 640px);
+  height: min(85vw, 640px);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  overflow: visible;
+}
+
+.orbit-ring-text {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.15em;
+  fill: none;
+  stroke: var(--cosmic-dim);
+  stroke-width: 1px;
+  text-transform: uppercase;
+}
+
+@media (max-width: 720px) {
+  .orbit-ring { width: 92vw; height: 92vw; }
+  .orbit-ring-text { font-size: 11px; }
+}
+
+/* ---------- scanline texture ---------- */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.012) 0px,
+    rgba(255, 255, 255, 0.012) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  mix-blend-mode: overlay;
+  opacity: 0.5;
+}
+
+/* ============================================================
+   NAV
+   ============================================================ */
+#nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.9rem var(--edge-pad);
+  background: rgba(10, 10, 10, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+
+.nav-brand {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  letter-spacing: 0.12em;
+  color: var(--amber);
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.nav-tag {
+  font-size: 0.7rem;
+  letter-spacing: 0.2em;
+  color: var(--text-faint);
+  text-transform: uppercase;
+}
+
+@media (max-width: 560px) {
+  .nav-tag { display: none; }
+}
+
+.nav-brand .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 6px var(--green);
+  animation: pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.nav-links {
+  display: flex;
+  gap: clamp(1rem, 3vw, 2.4rem);
+  list-style: none;
+}
+
+.nav-links a {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  position: relative;
+  padding-bottom: 4px;
+  transition: color 0.25s ease;
+}
+
+.nav-links a::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 0;
+  height: 1px;
+  background: var(--amber);
+  transition: width 0.25s ease;
+}
+
+.nav-links a:hover,
+.nav-links a.active {
+  color: var(--amber);
+}
+
+.nav-links a.active::after,
+.nav-links a:hover::after {
+  width: 100%;
+}
+
+.nav-toggle {
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.nav-toggle span {
+  width: 20px;
+  height: 2px;
+  background: var(--amber);
+}
+
+@media (max-width: 720px) {
+  .nav-links {
+    position: fixed;
+    top: 52px;
+    right: 0;
+    left: 0;
+    background: rgba(10, 10, 10, 0.97);
+    border-bottom: 1px solid var(--border);
+    flex-direction: column;
+    padding: 1.5rem var(--edge-pad);
+    gap: 1.2rem;
+    transform: translateY(-140%);
+    transition: transform 0.3s ease;
+  }
+  .nav-links.open { transform: translateY(0); }
+  .nav-toggle { display: flex; }
+}
+
+/* ============================================================
+   SHARED SECTION SCAFFOLDING
+
+   Every beat overlay is a fixed full-viewport flex column, centred
+   on BOTH axes. The 3D headline behind it is centred at x=0 too,
+   so HTML and WebGL share one vertical axis — content never jumps
+   sideways as the page hands off between the two layers.
+
+   The gutters below reserve the space the fixed HUD occupies (nav
+   at the top, indicator/progress at the bottom) so overlay content
+   is centred in the usable area, not under the chrome.
+   ============================================================ */
+section, header.hero, footer#contact {
+  padding: calc(var(--hud-top) + var(--section-pad))
+           var(--edge-pad)
+           calc(var(--hud-bottom) + var(--section-pad));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  overflow: hidden;
+}
+
+/* One measured column for all overlay copy — the shared max-width is what
+   makes kickers, tags and body text line up beat to beat. Wide stages
+   (the branch timeline) opt out via .stage. */
+.beat > *:not(.stage) {
+  width: 100%;
+  max-width: 60ch;
+}
+
+.finish-amber {
+  background: radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.035), transparent 60%);
+}
+
+.finish-cosmic {
+  background: radial-gradient(ellipse at 50% 20%, rgba(255, 255, 255, 0.05), transparent 65%);
+}
+
+/* Rules on BOTH sides so the label stays optically centred on the same axis
+   as the 3D headline — a single leading rule would push the text off-centre. */
+.section-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--amber-dim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  margin-bottom: 1.6rem;
+}
+
+.section-kicker::before,
+.section-kicker::after {
+  content: "";
+  width: 24px;
+  height: 1px;
+  background: var(--amber-dim);
+  flex: none;
+}
+
+/* These MUST stay split. Grouping the element with its pseudo-elements (as
+   this once did) applies `background` to the kicker itself, painting the
+   whole label as a solid bar with same-colour text sitting invisibly on it. */
+.finish-cosmic .section-kicker {
+  color: var(--cosmic);
+}
+
+.finish-cosmic .section-kicker::before,
+.finish-cosmic .section-kicker::after {
+  background: var(--cosmic);
+}
+
+.section-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(1.9rem, 5vw, 3.4rem);
+  letter-spacing: -0.01em;
+  max-width: 20ch;
+  margin-bottom: 2.6rem;
+}
+
+.section-title .accent { color: var(--amber); }
+.finish-cosmic .section-title .accent { color: var(--cosmic); }
+
+.file-tag {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--amber);
+  border: 1px solid var(--border-bright);
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius);
+}
+
+/* corner brackets — HUD dossier detail */
+.bracketed {
+  position: relative;
+}
+.bracketed::before,
+.bracketed::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--amber-dim);
+  opacity: 0.7;
+}
+.bracketed::before { top: -1px; left: -1px; border-right: none; border-bottom: none; }
+.bracketed::after { bottom: -1px; right: -1px; border-left: none; border-top: none; }
+
+/* ============================================================
+   HERO
+   ============================================================ */
+header.hero {
+  gap: 1.4rem;
+}
+
+.hero-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(2.6rem, 9vw, 6rem);
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+}
+
+.hero-name .outline {
+  -webkit-text-stroke: 1.5px var(--text);
+  color: transparent;
+}
+
+.hero-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+
+.hero-tag {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  border-radius: var(--radius);
+}
+
+.hero-tag::before { content: "+ "; color: var(--amber); }
+
+/* Photo left, copy right — a two-up composition, because a single centred
+   column of text left most of this screen empty. */
+.profile-split {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(1.5rem, 4vw, 3.5rem);
+  width: 100%;
+  max-width: 68rem;
+  margin: 0 auto;
+  perspective: 1400px;
+}
+
+.profile-split.no-photo {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 46rem;
+}
+
+.profile-split.no-photo .profile-photo { display: none; }
+
+/* Left-aligned even without the photo, just centred as a block. Centring the
+   lines themselves gave every row a different start point, which is what made
+   this screen read as loose — and a labelled metadata list cannot work at all
+   on a ragged centre axis. */
+.profile-split.no-photo .profile-copy {
+  max-width: 36rem;
+  margin: 0 auto;
+}
+
+.profile-photo {
+  position: relative;
+  margin: 0;
+  border: 1px solid var(--border);
+  padding: 0.5rem 0.5rem 0;
+  background: rgba(9, 9, 9, 0.7);
+  box-shadow: 0 26px 60px rgba(0, 0, 0, 0.6);
+  transform-style: preserve-3d;
+}
+
+.profile-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  /* Tone curve, saturation and vignette are baked into the asset where they
+     could be curved properly — no filter here, so the colour comes through
+     at full strength. This photo is the one piece of hue on the page and is
+     meant to read as the focal point.  */
+}
+
+.profile-photo figcaption {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  padding: 0.6rem 0.15rem 0.55rem;
+  text-align: left;
+}
+
+/* Corner brackets, matching the dossier motif used on the timeline cards. */
+.profile-photo::before,
+.profile-photo::after {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--amber-dim);
+}
+
+.profile-photo::before { top: -1px; left: -1px; border-right: none; border-bottom: none; }
+.profile-photo::after { bottom: -1px; right: -1px; border-left: none; border-top: none; }
+
+.profile-copy { text-align: left; }
+
+.profile-degree {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(1.35rem, 2.8vw, 2.1rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+/* The specialism is the line that matters most on this screen, so it gets
+   its own weight and a rule rather than being run into the degree with an
+   em dash — which is what forced the awkward mid-phrase line break. */
+.profile-spec {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(1.1rem, 2.2vw, 1.65rem);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--text-dim);
+  margin-top: 0.35rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.profile-meta {
+  margin-top: 1.5rem;
+  display: grid;
+  gap: 0.75rem;
+  font-family: var(--font-mono);
+}
+
+/* Fixed label column — the value edge is what the eye tracks down. */
+.profile-meta-row {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 1.2rem;
+  align-items: baseline;
+}
+
+.profile-meta dt {
+  font-size: 0.66rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.profile-meta dd {
+  margin: 0;
+  font-size: clamp(0.82rem, 1.2vw, 0.95rem);
+  letter-spacing: 0.04em;
+  color: var(--text);
+}
+
+@media (max-width: 520px) {
+  .profile-meta-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.2rem;
+  }
+}
+
+/* Stacked layout. The beat is a fixed overlay with no scroll of its own, so
+   once photo and copy sit in one column the photo has to give back height or
+   the whole block overflows and gets clipped top and bottom. It shrinks and
+   crops to 3:2 rather than the copy losing anything. */
+@media (max-width: 860px) {
+  .profile-split {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 30rem;
+    gap: 1.1rem;
+    justify-items: center;
+  }
+
+  .profile-photo {
+    width: 100%;
+    max-width: 17rem;
+    padding: 0.4rem 0.4rem 0;
+  }
+
+  .profile-photo img { aspect-ratio: 3 / 2; }
+
+  .profile-photo figcaption {
+    text-align: center;
+    padding: 0.45rem 0.15rem 0.4rem;
+  }
+
+  .profile-copy { width: 100%; }
+  .profile-spec { padding-bottom: 1rem; }
+  .profile-meta { margin-top: 1rem; gap: 0.5rem; }
+  .beat .hero-tags { margin-top: 1.4rem; }
+}
+
+.profile-institution .sep {
+  color: var(--text-faint);
+  padding: 0 0.6rem;
+}
+
+.beat .hero-tags {
+  margin-top: 2.2rem;
+  list-style: none;
+  justify-content: flex-start;
+}
+
+/* A statement beat is a single paragraph carrying a whole screen, so it is
+   set larger than body copy and balanced to avoid a short orphan last line. */
+.statement {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(1.05rem, 2vw, 1.5rem);
+  line-height: 1.55;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  text-wrap: balance;
+}
+
+.statement em {
+  font-style: normal;
+  color: var(--amber);
+}
+
+.beat .keyword-row {
+  max-width: 52rem;
+  margin-top: 2.2rem;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 0.55rem;
+}
+
+.keyword-row li {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  padding: 0.3rem 0.65rem;
+  white-space: nowrap;
+}
+
+/* Persistent chrome (like dungyov's own `.hint`) — lives outside the fading
+   beats so it is visible at load, then fades once the flight starts. */
+.hero-scroll-cue {
+  position: fixed;
+  bottom: 4.2rem;
+  left: var(--edge-pad);
+  z-index: 90;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  pointer-events: none;
+}
+
+.hero-scroll-cue .line {
+  width: 1px;
+  height: 30px;
+  background: linear-gradient(var(--amber), transparent);
+}
+
+/* ---------- bottom HUD rail ----------
+   Indicator and progress sit on ONE baseline row spanning the same
+   --edge-pad gutter the nav uses, so all four corners of the chrome line
+   up on a single frame instead of drifting independently. */
+.hud-bottom {
+  position: fixed;
+  bottom: 1.5rem;
+  left: var(--edge-pad);
+  right: var(--edge-pad);
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  pointer-events: none;
+}
+
+.section-indicator {
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  color: var(--text-faint);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+
+.section-indicator strong {
+  color: var(--text-dim);
+  font-weight: 500;
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  color: var(--text-faint);
+}
+
+.progress-track {
+  display: block;
+  width: clamp(80px, 16vw, 200px);
+  height: 1px;
+  background: var(--border);
+}
+
+.progress-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--amber);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+/* Tabular figures keep the readout from reflowing the rail as digits
+   change — a fixed-width counter is the point of putting it here. */
+.progress-readout {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+
+/* ============================================================
+   DASHBOARD (bento)
+   ============================================================ */
+.bento {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: minmax(140px, auto);
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+}
+
+.bento-card {
+  background: var(--panel);
+  padding: 1.4rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+
+.bento-card.span-2 { grid-column: span 2; }
+.bento-card.span-4 { grid-column: span 4; }
+
+.bento-label {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bento-number {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(2.1rem, 4vw, 3.2rem);
+  color: var(--amber);
+  line-height: 1;
+}
+
+.bento-number small {
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  color: var(--text-dim);
+  margin-left: 0.4rem;
+}
+
+.bento-sub {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+.gauge-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.gauge {
+  width: 100%;
+  height: 6px;
+  background: #241f14;
+  border-radius: 3px;
+  overflow: hidden;
+  position: relative;
+}
+
+.gauge-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--rust), var(--amber), var(--gold));
+  border-radius: 3px;
+}
+
+.streak-flame {
+  display: flex;
+  gap: 3px;
+  align-items: flex-end;
+}
+
+.streak-flame i {
+  width: 5px;
+  background: linear-gradient(var(--gold), var(--amber));
+  opacity: 0.85;
+  border-radius: 1px;
+}
+
+@media (max-width: 900px) {
+  .bento { grid-template-columns: repeat(2, 1fr); }
+  .bento-card.span-4 { grid-column: span 2; }
+}
+@media (max-width: 560px) {
+  .bento { grid-template-columns: 1fr; }
+  .bento-card.span-2, .bento-card.span-4 { grid-column: span 1; }
+}
+
+/* ============================================================
+   BRANCH / TIMELINE (pinned, Yggdrasil-tree motif)
+   ============================================================ */
+#branch {
+  overflow: hidden;
+}
+
+/* The camera's frame. It takes whatever height the beat has left over and
+   clips to it, which is what lets the rig inside be TALLER than the screen —
+   the card stack no longer has to fit one viewport, because only the region
+   the camera is looking at is ever on screen. */
+.branch-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  perspective: 1500px;
+  perspective-origin: 50% 50%;
+
+  /* Soft frame edge. Once the camera pushes in, the off-axis cards run well
+     past the frame — a plain overflow:hidden sliced them mid-word on a hard
+     vertical line, which reads as a broken layout rather than as being out
+     of shot. A mask is used rather than a painted gradient because the beat
+     sits over the starfield: masking makes the content transparent and lets
+     the stars through, where a black gradient would blot them out. */
+  --edge-fade: 7%;
+  -webkit-mask-image:
+    linear-gradient(to right, transparent, #000 var(--edge-fade), #000 calc(100% - var(--edge-fade)), transparent),
+    linear-gradient(to bottom, transparent, #000 var(--edge-fade), #000 calc(100% - var(--edge-fade)), transparent);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent, #000 var(--edge-fade), #000 calc(100% - var(--edge-fade)), transparent),
+    linear-gradient(to bottom, transparent, #000 var(--edge-fade), #000 calc(100% - var(--edge-fade)), transparent);
+  mask-composite: intersect;
+}
+
+/* The rig. Centred by the frame's flex, then panned/banked from JS. */
+.branch-stage {
+  position: relative;
+  width: 100%;
+  text-align: left;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+/* The centre column is a fixed width and the two outer columns are equal
+   fractions, so the column's midpoint is always the stage's midpoint — which
+   is what lets the trunk sit at a flat left:50% and still thread exactly
+   through every node. */
+:root {
+  --branch-gutter: 92px;
+}
+
+/* Generous gap on purpose. A focused card is scaled up AND pushed toward the
+   camera in Z, and under perspective that Z push enlarges it further — the
+   two together grow it ~19%, which at a tight gap made the focused card
+   overlap the neighbouring row's pruned note. The camera pans over this
+   stack rather than having to fit it on screen, so the room is free. */
+.branch-list {
+  list-style: none;
+  display: grid;
+  gap: 1.6rem;
+}
+
+.branch-row {
+  display: grid;
+  grid-template-columns: 1fr var(--branch-gutter) 1fr;
+  align-items: center;
+}
+
+.branch-row .milestone { grid-column: 1; text-align: right; }
+.branch-row .node { grid-column: 2; justify-self: center; }
+.branch-row .pruned { grid-column: 3; text-align: left; }
+
+.branch-row.right .milestone { grid-column: 3; text-align: left; }
+.branch-row.right .pruned { grid-column: 1; text-align: right; }
+
+.trunk {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  transform: translateX(-50%) scaleY(0);
+  transform-origin: top;
+  background: linear-gradient(var(--amber), var(--cosmic));
+}
+
+.milestone {
+  position: relative;
+  opacity: 0;
+  padding: 1.05rem 1.3rem 1.15rem;
+  border: 1px solid var(--border-cosmic);
+  /* Lit from the trunk side, so the pair of columns reads as two faces
+     catching light off the spine between them. */
+  background:
+    linear-gradient(to left, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0) 62%),
+    rgba(9, 9, 9, 0.82);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.branch-row.right .milestone {
+  background:
+    linear-gradient(to right, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0) 62%),
+    rgba(9, 9, 9, 0.82);
+}
+
+/* Corner bracket on the trunk-facing edge — the dossier motif the rest of
+   the page uses, pointing back at the spine. */
+.milestone::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--cosmic);
+  opacity: 0.55;
+}
+
+.branch-row .milestone::after { right: -1px; border-left: none; border-bottom: none; }
+.branch-row.right .milestone::after { left: -1px; border-right: none; border-bottom: none; }
+
+.milestone:hover {
+  border-color: var(--cosmic-dim);
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.65);
+}
+
+.milestone-index {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--cosmic-dim);
+  letter-spacing: 0.18em;
+}
+
+.milestone-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.08rem;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  margin: 0.3rem 0 0.5rem;
+  text-wrap: balance;
+}
+
+/* Hairline rule between title and body, hugging the trunk-facing edge so the
+   card has a consistent reading direction on both sides of the spine. */
+.milestone-title::after {
+  content: "";
+  display: block;
+  width: 26px;
+  height: 1px;
+  margin-top: 0.55rem;
+  margin-left: auto;
+  background: var(--cosmic-dim);
+}
+
+.branch-row.right .milestone-title::after { margin-left: 0; }
+
+.milestone-desc {
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--text-dim);
+}
+
+/* The node is the grid's own centre cell, so it needs no offset maths to
+   land on the trunk — it simply IS on the axis. */
+.node {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--gold);
+  transform: scale(0);
+  box-shadow: 0 0 12px var(--gold);
+  z-index: 1;
+}
+
+/* The dead ends the headline promises: each row's pruned note sits in the
+   cell opposite its card, joined to the trunk by a dashed twig. Because it
+   is a grid cell rather than an absolutely placed label, it cannot collide
+   with the card however long either one's text runs. */
+.pruned {
+  position: relative;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  line-height: 1.4;
+  color: var(--rust);
+  opacity: 0;
+  letter-spacing: 0.04em;
+  padding: 0 1.1rem;
+}
+
+.pruned::before {
+  content: "";
+  position: absolute;
+  top: 0.5em;
+  width: 26px;
+  height: 1px;
+  background: repeating-linear-gradient(90deg, var(--rust) 0 4px, transparent 4px 8px);
+}
+
+.branch-row .pruned::before { left: -20px; }
+.branch-row.right .pruned::before { right: -20px; }
+
+@media (max-width: 760px) {
+  /* One rail down the left: the trunk moves off centre and every row becomes
+     a single content column beside it, with each pruned note folded under
+     its own card. The stack ends up far taller than a phone screen, which is
+     fine — the camera pans over it rather than trying to show it all at
+     once, so nothing here has to fit a single viewport. */
+  :root { --branch-gutter: 30px; }
+
+  .branch-viewport { max-width: 32rem; }
+  .branch-list { gap: 0.5rem; }
+
+  .branch-row,
+  .branch-row.right {
+    grid-template-columns: var(--branch-gutter) 1fr;
+    align-items: start;
+  }
+
+  .branch-row .milestone,
+  .branch-row.right .milestone {
+    grid-column: 2;
+    text-align: left;
+    padding: 0.65rem 0.85rem 0.75rem;
+  }
+
+  .branch-row .milestone::after,
+  .branch-row.right .milestone::after {
+    left: auto;
+    right: -1px;
+    border-left: none;
+    border-right: 1px solid var(--cosmic);
+  }
+
+  .milestone-title { font-size: 0.88rem; margin-bottom: 0.35rem; }
+  .milestone-title::after { margin-left: 0; }
+  .milestone-desc { font-size: 0.72rem; line-height: 1.45; }
+
+  .branch-row .node,
+  .branch-row.right .node {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: center;
+    margin-top: 0.95rem;
+  }
+
+  .branch-row .milestone,
+  .branch-row.right .milestone { grid-row: 1; }
+
+  .branch-row .pruned,
+  .branch-row.right .pruned {
+    grid-column: 2;
+    grid-row: 2;
+    text-align: left;
+    padding: 0.45rem 0 0 1.1rem;
+  }
+
+  .branch-row .pruned::before,
+  .branch-row.right .pruned::before {
+    left: 0;
+    right: auto;
+    top: 1em;
+  }
+
+  .trunk { left: calc(var(--branch-gutter) / 2); }
+}
+
+/* ============================================================
+   PROJECTS
+   ============================================================ */
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 1.4rem;
+}
+
+.project-card {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  padding: 1.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  opacity: 0;
+  transform: translateY(28px);
+  transition: border-color 0.25s ease, transform 0.25s ease;
+}
+
+.project-card:hover {
+  border-color: var(--amber-dim);
+  transform: translateY(-4px);
+}
+
+.project-tag {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--amber);
+  align-self: flex-start;
+  border: 1px solid var(--border-bright);
+  padding: 0.15rem 0.5rem;
+}
+
+.project-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.25rem;
+}
+
+.project-desc {
+  font-size: 0.88rem;
+  color: var(--text-dim);
+  flex: 1;
+}
+
+.project-meta {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--text-faint);
+  border-top: 1px solid var(--border);
+  padding-top: 0.6rem;
+}
+
+/* ============================================================
+   AI — case-study deep dives (Overview table + Core Features)
+   ============================================================ */
+.case-study {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 1.5rem;
+  border: 1px solid var(--border-cosmic);
+  background: rgba(10, 21, 12, 0.5);
+  padding: 1.6rem;
+  margin-bottom: 1.4rem;
+}
+
+.case-study-index {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--cosmic);
+  letter-spacing: 0.1em;
+}
+
+.case-study-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.4rem;
+  margin: 0.2rem 0 0.7rem;
+}
+
+.case-study-desc {
+  font-size: 0.9rem;
+  color: var(--text-dim);
+  margin-bottom: 1rem;
+}
+
+.case-overview {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.case-overview tr { border-top: 1px solid var(--border); }
+.case-overview tr:first-child { border-top: none; }
+
+.case-overview td {
+  padding: 0.45rem 0;
+  vertical-align: top;
+}
+
+.case-overview td:first-child {
+  color: var(--text-faint);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.68rem;
+  width: 30%;
+  white-space: nowrap;
+}
+
+.case-overview a { color: var(--cosmic); border-bottom: 1px solid var(--cosmic-dim); }
+
+.case-features-label {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-bottom: 0.7rem;
+  display: block;
+}
+
+.case-features {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.case-features li {
+  font-size: 0.85rem;
+  padding-left: 1.1rem;
+  position: relative;
+}
+
+.case-features li::before {
+  content: "▹";
+  position: absolute;
+  left: 0;
+  color: var(--cosmic);
+}
+
+@media (max-width: 720px) {
+  .case-study { grid-template-columns: 1fr; }
+}
+
+/* ============================================================
+   CLEARANCE / SKILL MATRIX
+   ============================================================ */
+.matrix-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+.matrix-table th {
+  text-align: left;
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  padding: 0.7rem 0.9rem;
+  border-bottom: 1px solid var(--border-bright);
+}
+
+.matrix-table td {
+  padding: 0.85rem 0.9rem;
+  border-bottom: 1px solid var(--border);
+  opacity: 0;
+  transform: translateX(-12px);
+}
+
+.matrix-table tr:hover td { background: rgba(255, 255, 255, 0.04); }
+
+.status-pill {
+  display: inline-block;
+  font-size: 0.65rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  letter-spacing: 0.05em;
+}
+
+.status-daily { background: rgba(255, 255, 255, 0.18); color: var(--text); }
+.status-comfortable { background: rgba(255, 255, 255, 0.08); color: var(--text-dim); border: 1px solid var(--border); }
+.status-learning { background: transparent; color: var(--text-faint); border: 1px dashed var(--border); }
+
+.lang-row {
+  margin-top: 2.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.lang-chip {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  border: 1px solid var(--border);
+  padding: 0.35rem 0.75rem;
+  color: var(--text-dim);
+}
+
+/* ============================================================
+   COMMUNITY / WALL
+   ============================================================ */
+.wall {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.6rem;
+  justify-content: center;
+  padding-top: 1rem;
+}
+
+.polaroid {
+  width: 190px;
+  background: #efe6d0;
+  color: #14120d;
+  padding: 0.7rem 0.7rem 1rem;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transform: translateY(40px) rotate(0deg);
+  font-family: var(--font-mono);
+}
+
+.polaroid .swatch {
+  height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.8rem;
+  color: #14120d;
+  background: linear-gradient(135deg, var(--gold), var(--amber));
+}
+
+.polaroid .caption {
+  font-size: 0.72rem;
+  margin-top: 0.6rem;
+  line-height: 1.4;
+}
+
+/* ============================================================
+   MANIFESTO
+   ============================================================ */
+#manifesto {
+  align-items: center;
+  text-align: center;
+}
+
+.manifesto-line {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(1.6rem, 4.5vw, 2.8rem);
+  max-width: 22ch;
+  opacity: 0;
+}
+
+/* ============================================================
+   CONTACT / FOOTER
+   ============================================================ */
+footer#contact {
+  align-items: center;
+  text-align: center;
+  min-height: 80vh;
+}
+
+.contact-heading {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(1.9rem, 5.2vw, 3.4rem);
+  letter-spacing: -0.02em;
+}
+
+.contact-note {
+  max-width: 46ch;
+  margin: 1.1rem auto 0;
+  color: var(--text-dim);
+  font-size: clamp(0.9rem, 1.4vw, 1rem);
+  line-height: 1.6;
+  text-wrap: balance;
+}
+
+/* Wider than the 60ch measure the rest of the overlay copy shares, so the
+   three profile links sit on one row instead of orphaning the last one. */
+.beat .contact-links {
+  max-width: 46rem;
+}
+
+.contact-links {
+  margin-top: 2.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  justify-content: center;
+  align-items: baseline;
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+}
+
+.contact-links a {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 2px;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.contact-links a:hover,
+.contact-links a:focus-visible { color: var(--amber); border-color: var(--amber); }
+
+/* The email is the one action worth taking on this screen, so it is set
+   apart from the profile links rather than being fourth in a flat row. */
+.contact-links .contact-primary {
+  flex-basis: 100%;
+  font-size: clamp(1rem, 2.2vw, 1.35rem);
+  color: var(--text);
+  border-bottom-color: var(--amber-dim);
+  padding-bottom: 0.35rem;
+  margin-bottom: 0.5rem;
+}
+
+.contact-footline {
+  margin-top: 3rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-faint);
+  letter-spacing: 0.1em;
+}
