@@ -207,9 +207,19 @@ function cancelNavFlight() {
   navFlight = null;
 }
 
+/* True while a full-screen page is open. Defined here rather than in the
+   router because every input handler below has to defer to it, and they are
+   registered before the router exists. */
+function pageIsOpen() {
+  return typeof currentView !== 'undefined' && currentView !== 'landing';
+}
+
 window.addEventListener(
   'wheel',
   (e) => {
+    /* Let the open page scroll itself. Swallowing this is what would make a
+       full-screen view impossible to read past the first screen. */
+    if (pageIsOpen()) return;
     e.preventDefault();
     cancelNavFlight();
     targetY = clamp(targetY + e.deltaY, 0, TOTAL);
@@ -222,7 +232,7 @@ window.addEventListener('touchstart', (e) => { touchStartY = e.touches[0].client
 window.addEventListener(
   'touchmove',
   (e) => {
-    if (touchStartY === null) return;
+    if (touchStartY === null || pageIsOpen()) return;
     const dy = touchStartY - e.touches[0].clientY;
     touchStartY = e.touches[0].clientY;
     cancelNavFlight();
@@ -232,6 +242,7 @@ window.addEventListener(
 );
 
 window.addEventListener('keydown', (e) => {
+  if (pageIsOpen()) return; // arrows/space belong to the open page
   const jump = window.innerHeight * 0.8;
   if (['ArrowDown', 'PageDown', ' '].includes(e.key)) targetY = clamp(targetY + jump, 0, TOTAL);
   else if (['ArrowUp', 'PageUp'].includes(e.key)) targetY = clamp(targetY - jump, 0, TOTAL);
@@ -1151,18 +1162,19 @@ const tabsInner = document.querySelector('.nav-tabs-inner');
 const tabGlide = document.getElementById('navTabGlide');
 
 const NAV_TABS = Array.from(document.querySelectorAll('.nav-tab')).map((el) => {
-  const phase = SEQUENCE.find((ph) => ph.id === el.dataset.beat) || null;
-  if (!phase) {
+  const view = el.dataset.view;
+  const node = document.getElementById('page' + view.charAt(0).toUpperCase() + view.slice(1));
+  if (!node) {
     el.classList.add('is-pending');
     el.disabled = true;
     el.title = 'Not built yet';
   } else {
-    el.addEventListener('click', () => flyTo(beatAnchor(phase)));
+    el.addEventListener('click', () => setView(view));
   }
-  return { el, phase };
+  return { el, view, node };
 });
 
-const LIVE_TABS = NAV_TABS.filter((t) => t.phase);
+const LIVE_TABS = NAV_TABS.filter((t) => t.node);
 let activeTab = null;
 
 /* Measured off offsetLeft/offsetWidth rather than getBoundingClientRect:
@@ -1196,15 +1208,73 @@ function setActiveTab(tab, animate) {
   moveGlide(animate);
 }
 
-function updateNavTabs(p) {
-  /* Last live tab whose beat we have entered. Start-only test, same reason
-     as the section indicator: testing the end as well leaves p=1 unmatched. */
-  let next = LIVE_TABS[0] || null;
-  LIVE_TABS.forEach((t) => { if (p >= t.phase.p0) next = t; });
-  if (next !== activeTab) setActiveTab(next, true);
+/* =============================================================
+   5c. VIEW ROUTER
+
+   'landing' is the WebGL flight; every other view is a full-screen page
+   from index.html. Pages scroll natively, so the virtual-scroll engine is
+   suspended whenever one is open — otherwise the wheel handler's
+   preventDefault would swallow the scroll and the page could not move.
+   ============================================================= */
+
+/* Eased in the frame loop; multiplied into every 3D headline's alpha so the
+   flight's type is absent while a page is open. Declared alongside the
+   router because the router's state is what drives it. */
+let typeFade = 1;
+let currentView = 'landing';
+const landingChrome = [
+  document.querySelector('.hud-bottom'),
+  document.getElementById('scrollCue'),
+];
+
+function setView(view) {
+  if (view === currentView) return;
+  const prev = NAV_TABS.find((t) => t.view === currentView);
+  const next = NAV_TABS.find((t) => t.view === view);
+  currentView = view;
+
+  if (prev && prev.node) {
+    const node = prev.node;
+    node.classList.remove('is-open');
+    /* hidden only after the fade, or the page vanishes instantly and the
+       transition never runs. */
+    setTimeout(() => { if (currentView !== prev.view) node.hidden = true; }, 320);
+  }
+
+  if (next && next.node) {
+    next.node.hidden = false;
+    next.node.scrollTop = 0;
+    /* Two frames: the browser has to lay the element out at opacity 0
+       before the class change can be seen as a transition rather than as
+       the element simply appearing. */
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (currentView === next.view) next.node.classList.add('is-open');
+    }));
+  }
+
+  const onLanding = view === 'landing';
+  landingChrome.forEach((el) => {
+    if (!el) return;
+    el.style.opacity = onLanding ? '' : '0';
+    el.style.pointerEvents = onLanding ? '' : 'none';
+  });
+
+  setActiveTab(next || null, true);
+  cancelNavFlight();
 }
 
-setActiveTab(LIVE_TABS[0] || null, false);
+document.getElementById('navBrand').addEventListener('click', () => setView('landing'));
+
+/* Esc is the expected way out of a full-screen view. */
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && currentView !== 'landing') setView('landing');
+});
+
+/* Tab state follows the router, not scroll progress — the tabs are views
+   now, not positions in the flight — so setView drives it directly and the
+   frame loop no longer touches it. On the landing view no tab is active,
+   which is what the glide's zero-opacity state is for. */
+setActiveTab(null, false);
 /* Tab widths change when the webfont swaps in, which would leave the glide
    sized to the fallback's metrics for the rest of the session. */
 if (document.fonts && document.fonts.ready) {
@@ -1213,7 +1283,12 @@ if (document.fonts && document.fonts.ready) {
 
 document.getElementById('navAvatar').addEventListener('click', () => {
   const contact = SEQUENCE.find((ph) => ph.id === 'contact');
-  if (contact) flyTo(beatAnchor(contact));
+  if (!contact) return;
+  /* Contact lives in the flight, so leave whatever page is open first —
+     flying the camera underneath a full-screen overlay would look like
+     the click did nothing. */
+  setView('landing');
+  flyTo(beatAnchor(contact));
 });
 
 /* ---- velocity readout ----
@@ -1532,9 +1607,17 @@ function update(p) {
     starField.rotation.y = p * 0.3;
     rings.forEach((r) => layoutRing(r, p * r.spin));
 
+    /* The 3D headlines are bright white and read straight through a tab
+       page's translucent backdrop, which made the dashboard look like it
+       was printed over the word NIVAS. Faded out rather than cut so the
+       transition between views stays continuous, and eased here rather
+       than by darkening the backdrop, which would also have blotted out
+       the starfield the pages deliberately keep. */
+    typeFade += ((pageIsOpen() ? 0 : 1) - typeFade) * 0.12;
+
     if (typeReady) {
       TEXT_PHASES.forEach((ph) => {
-        const op = zoneOpacity(p, ph.textWin) * distanceFade(Math.abs(camZ - ph.stopZ));
+        const op = zoneOpacity(p, ph.textWin) * distanceFade(Math.abs(camZ - ph.stopZ)) * typeFade;
         const alpha = op * ph.lockup.introAlpha;
         ph.mats.forEach((m) => {
           m.opacity = alpha;
@@ -1561,9 +1644,10 @@ function update(p) {
     ph.node.style.pointerEvents = op > 0.5 ? 'auto' : 'none';
   });
   sectionIndicatorLabel.textContent = activeLabel;
-  updateNavTabs(p);
 
-  scrollCue.style.opacity = clamp(1 - p / 0.035, 0, 1);
+  /* Skipped while a page is open: this runs every frame and would
+     immediately overwrite the opacity the router set to hide the cue. */
+  if (!pageIsOpen()) scrollCue.style.opacity = clamp(1 - p / 0.035, 0, 1);
   progressFill.style.transform = `scaleX(${p})`;
   progressReadout.textContent = String(Math.round(p * 100)).padStart(3, '0');
 

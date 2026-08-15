@@ -32,22 +32,24 @@
   <!-- The pulsing dot is the "file active" tell the old text label spelled
        out, and the 2K26 stamp moved in here when the top-right corner became
        the telemetry cluster. -->
-  <div class="nav-brand pill mono">
+  <!-- Doubles as the way back to the flight, which is what a logo does on
+       every other site — so no extra "Home" tab is needed in the rail. -->
+  <button class="nav-brand pill mono" id="navBrand" type="button" aria-label="Back to the intro">
     <span class="dot" aria-hidden="true"></span>
     <span>Nivas B.</span>
     <span class="nav-brand-stamp" aria-hidden="true">2K26</span>
-  </div>
+  </button>
 
-  <!-- data-beat names a SEQUENCE id in main.js. A tab whose id is not in the
-       sequence yet renders as pending instead of as a dead control, so the
-       rail can carry the finished structure while beats are still being
-       built — adding the beat is what switches the tab on. -->
-  <div class="nav-tabs pill" role="group" aria-label="Jump to section">
+  <!-- data-view names a page element id. A tab whose page does not exist
+       yet renders as pending instead of as a dead control, so the rail can
+       carry the finished structure while pages are still being built —
+       adding the <main class="page" id="page…"> is what switches it on. -->
+  <div class="nav-tabs pill" role="group" aria-label="Switch view">
     <div class="nav-tabs-inner">
       <span class="nav-tab-glide" id="navTabGlide" aria-hidden="true"></span>
-      <button class="nav-tab" type="button" data-beat="hero">Dashboard</button>
-      <button class="nav-tab" type="button" data-beat="projects">Projects</button>
-      <button class="nav-tab" type="button" data-beat="ai">AI</button>
+      <button class="nav-tab" type="button" data-view="dashboard">Dashboard</button>
+      <button class="nav-tab" type="button" data-view="projects">Projects</button>
+      <button class="nav-tab" type="button" data-view="ai">AI</button>
     </div>
   </div>
 
@@ -93,6 +95,287 @@
   Third-year B.E. Computer Science Engineering (Cyber Security) at
   KSR College of Engineering. Focused on Cloud Security and Red Teaming.
 </h1>
+
+<!-- ============================================================
+     TAB PAGES
+
+     The nav tabs switch full-screen pages, the way zalak-patel.com's do.
+     They are siblings of the flight, not beats inside it: each scrolls
+     natively (the Projects grid is far taller than a viewport), and the
+     virtual-scroll engine is suspended while one is open. The WebGL
+     starfield keeps rendering behind them so moving between the flight
+     and a page reads as one site rather than two.
+     ============================================================ -->
+
+<main class="page" id="pageDashboard" hidden>
+  <div class="page-inner">
+    <div class="bento">
+
+      <!-- Identity. The photo is a slot: drop assets/nivas.jpg in and it
+           appears, and until then the onerror fallback shows the monogram
+           rather than a broken frame. -->
+      <section class="bento-card card-bio">
+        <div class="bio-photo" id="bioPhoto">
+          <img src="assets/nivas.jpg" alt="Nivas Babu"
+               onerror="document.getElementById('bioPhoto').classList.add('no-photo')">
+          <span class="bio-monogram" aria-hidden="true">NB</span>
+        </div>
+        <div class="bio-copy">
+          <p class="bio-kicker">I am</p>
+          <h2 class="bio-name">Nivas Babu</h2>
+          <p class="bio-tagline">
+            Third-year Cyber Security student who spends more time on live
+            scopes than in lecture halls. Still learning, reporting real bugs
+            while I do.
+          </p>
+        </div>
+      </section>
+
+      <!-- Mirrors zalak's gauge card, but the arc plots the public/private
+           split of real accepted reports. Deliberately NOT a career
+           timeline: that needs a start year nobody has given me, and
+           inventing one to fill a template is how a portfolio starts lying. -->
+      <section class="bento-card card-gauge">
+        <div class="bento-label"><span class="dot-ico" aria-hidden="true"></span> Reports accepted</div>
+        <div class="gauge-figure">
+          <div class="bento-number">70<small>+</small></div>
+          <div class="bento-sub">Across public &amp; private programs</div>
+        </div>
+        <!-- Arc is one SVG path split into two dasharray segments so the
+             10-vs-60 proportion is drawn from the numbers, not eyeballed. -->
+        <svg class="gauge-arc" viewBox="0 0 200 108" aria-hidden="true">
+          <path class="gauge-track" pathLength="100" d="M14 100 A86 86 0 0 1 186 100"/>
+          <path class="gauge-seg-private" pathLength="100" d="M14 100 A86 86 0 0 1 186 100"/>
+          <path class="gauge-seg-public" pathLength="100" d="M14 100 A86 86 0 0 1 186 100"/>
+        </svg>
+        <div class="gauge-legend">
+          <span><strong>10+</strong> Bugcrowd</span>
+          <span><strong>60+</strong> Private</span>
+        </div>
+        <div class="gauge-foot mono">$1000+ earned in bounties</div>
+      </section>
+
+      <!-- Scores are self-assessed and the header says so. A third-year
+           claiming 99s across the board is the exact overclaiming this
+           site's voice avoids. -->
+      <section class="bento-card card-matrix">
+        <div class="bento-label"><span class="bars-ico" aria-hidden="true"></span> Security skill matrix</div>
+        <div class="matrix-head">
+          <span>Skill <em>— self-assessed</em></span>
+          <span class="matrix-head-tool">Tooling</span>
+        </div>
+        <div class="matrix-body">
+          <ul class="matrix-col">
+            <li><span>Access Control / IDOR</span><b>85</b></li>
+            <li><span>OWASP Top 10</span><b>84</b></li>
+            <li><span>Burp Suite Workflow</span><b>83</b></li>
+            <li><span>Web &amp; API Pentesting</span><b>82</b></li>
+            <li><span>Recon &amp; Enumeration</span><b>80</b></li>
+            <li><span>Report Writing</span><b>80</b></li>
+          </ul>
+          <ul class="matrix-col">
+            <li><span>Business Logic Flaws</span><b>78</b></li>
+            <li><span>Linux &amp; CLI</span><b>76</b></li>
+            <li><span>Networking</span><b>74</b></li>
+            <li><span>Python Scripting</span><b>72</b></li>
+            <li><span>Cloud Security</span><b>58</b></li>
+            <li><span>Red Teaming</span><b>55</b></li>
+          </ul>
+          <ul class="matrix-tools">
+            <li>Burp Suite</li><li>Nmap</li><li>Nuclei</li><li>SQLMap</li>
+            <li>ffuf</li><li>Nikto</li><li>Metasploit</li><li>Wireshark</li>
+            <li>Python</li><li>Git</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="bento-card card-focus">
+        <div class="bento-label"><span class="dot-ico" aria-hidden="true"></span> Where I'm heading</div>
+        <h3 class="focus-title">Cloud Security<br>&amp; Red Teaming</h3>
+        <p class="focus-note">
+          Web and API hunting is what I'm strongest at today. The next step is
+          taking the same methodology into cloud misconfiguration and
+          offensive red-team work.
+        </p>
+        <ul class="focus-tags">
+          <li>Web &amp; API</li><li>Access Control</li><li>Business Logic</li>
+          <li>Cloud</li><li>Red Team</li>
+        </ul>
+      </section>
+
+      <section class="bento-card card-platforms">
+        <div class="bento-label"><span class="dot-ico" aria-hidden="true"></span> Platforms</div>
+        <ul class="platform-list">
+          <li>
+            <div class="platform-row"><span class="platform-name">TryHackMe</span><span class="platform-rank mono">TOP 3%</span></div>
+            <div class="platform-meta mono">106+ rooms · 15 badges</div>
+            <a class="platform-link" href="https://tryhackme.com/p/nivx18" target="_blank" rel="noopener">tryhackme.com/p/nivx18</a>
+          </li>
+          <li>
+            <div class="platform-row"><span class="platform-name">Bugcrowd</span><span class="platform-rank mono">10+ REPORTS</span></div>
+            <div class="platform-meta mono">Public programs · access control, IDOR, logic</div>
+            <a class="platform-link" href="https://bugcrowd.com/h/nivxz" target="_blank" rel="noopener">bugcrowd.com/h/nivxz</a>
+          </li>
+          <li>
+            <div class="platform-row"><span class="platform-name">GitHub</span><span class="platform-rank mono">17 REPOS</span></div>
+            <div class="platform-meta mono">Security tooling &amp; AI side projects</div>
+            <a class="platform-link" href="https://github.com/nivas1899" target="_blank" rel="noopener">github.com/nivas1899</a>
+          </li>
+        </ul>
+      </section>
+
+      <section class="bento-card card-education">
+        <div class="bento-label"><span class="globe-ico" aria-hidden="true"></span> Education</div>
+        <figure class="edu-photo">
+          <img src="assets/college.webp" width="573" height="430" loading="lazy"
+               alt="The main portico of KSR College of Engineering">
+        </figure>
+        <div class="edu-copy">
+          <p class="edu-degree">B.E. Computer Science Engineering</p>
+          <p class="edu-spec">Cyber Security</p>
+          <dl class="edu-meta">
+            <div><dt>Institution</dt><dd>KSR College of Engineering</dd></div>
+            <div><dt>Year</dt><dd>Third Year</dd></div>
+          </dl>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</main>
+
+<main class="page" id="pageProjects" hidden>
+  <div class="page-inner">
+    <h2 class="page-title">Projects</h2>
+    <p class="page-lede">
+      Security tooling and AI side projects — the ones I actually built and
+      use, not course submissions.
+    </p>
+
+    <!-- Cards carry a CSS-drawn fanned stack rather than screenshots. The
+         reference site fans real product shots; inventing mock screenshots
+         for these would be fabricating work that doesn't exist, so the
+         stack is an abstract monochrome motif keyed to what each project
+         does. Swap in real captures whenever there are some. -->
+    <div class="project-grid">
+
+      <a class="project-card" href="https://github.com/nivas1899" target="_blank" rel="noopener">
+        <div class="proj-stack" data-motif="shield">
+          <span class="proj-sheet"></span><span class="proj-sheet"></span>
+          <span class="proj-face">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5 8 11v12c0 10 7 17 16 20 9-3 16-10 16-20V11L24 5Z"/><path d="m17 24 5 5 10-10"/></svg>
+          </span>
+        </div>
+        <h3 class="proj-name">Bugspace Pro</h3>
+        <p class="proj-cat">Security Platform</p>
+      </a>
+
+      <a class="project-card" href="https://github.com/nivas1899" target="_blank" rel="noopener">
+        <div class="proj-stack" data-motif="terminal">
+          <span class="proj-sheet"></span><span class="proj-sheet"></span>
+          <span class="proj-face">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="9" width="38" height="30" rx="3"/><path d="m13 20 6 5-6 5M25 30h11"/></svg>
+          </span>
+        </div>
+        <h3 class="proj-name">hackcaps_framework</h3>
+        <p class="proj-cat">Bug Bounty Tooling</p>
+      </a>
+
+      <a class="project-card" href="https://github.com/nivas1899" target="_blank" rel="noopener">
+        <div class="proj-stack" data-motif="map">
+          <span class="proj-sheet"></span><span class="proj-sheet"></span>
+          <span class="proj-face">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6c-6 0-11 5-11 11 0 8 11 25 11 25s11-17 11-25c0-6-5-11-11-11Z"/><circle cx="24" cy="17" r="4"/></svg>
+          </span>
+        </div>
+        <h3 class="proj-name">CitySnap</h3>
+        <p class="proj-cat">AI / Civic Tech</p>
+      </a>
+
+      <a class="project-card" href="https://github.com/nivas1899" target="_blank" rel="noopener">
+        <div class="proj-stack" data-motif="node">
+          <span class="proj-sheet"></span><span class="proj-sheet"></span>
+          <span class="proj-face">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="12" r="5"/><circle cx="12" cy="34" r="5"/><circle cx="36" cy="34" r="5"/><path d="M24 17 13 29M24 17l11 12M17 34h14"/></svg>
+          </span>
+        </div>
+        <h3 class="proj-name">stacksecure-ai</h3>
+        <p class="proj-cat">AI / Security</p>
+      </a>
+
+      <a class="project-card" href="https://github.com/nivas1899" target="_blank" rel="noopener">
+        <div class="proj-stack" data-motif="chat">
+          <span class="proj-sheet"></span><span class="proj-sheet"></span>
+          <span class="proj-face">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M40 28c0 4-4 7-9 7H21l-9 6v-6c-3-1-5-4-5-7V15c0-4 4-7 9-7h15c5 0 9 3 9 7v13Z"/><path d="M17 18h14M17 25h9"/></svg>
+          </span>
+        </div>
+        <h3 class="proj-name">vicodathon</h3>
+        <p class="proj-cat">AI / Hiring</p>
+      </a>
+
+      <a class="project-card" href="https://github.com/nivas1899" target="_blank" rel="noopener">
+        <div class="proj-stack" data-motif="loop">
+          <span class="proj-sheet"></span><span class="proj-sheet"></span>
+          <span class="proj-face">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 24a14 14 0 0 1 24-10M38 24a14 14 0 0 1-24 10"/><path d="M34 6v9h-9M14 42v-9h9"/></svg>
+          </span>
+        </div>
+        <h3 class="proj-name">trueloop</h3>
+        <p class="proj-cat">Developer Tools</p>
+      </a>
+
+      <a class="project-card" href="https://github.com/nivas1899" target="_blank" rel="noopener">
+        <div class="proj-stack" data-motif="image">
+          <span class="proj-sheet"></span><span class="proj-sheet"></span>
+          <span class="proj-face">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="10" width="36" height="28" rx="3"/><circle cx="17" cy="20" r="3"/><path d="m8 33 11-10 8 7 6-5 7 8"/></svg>
+          </span>
+        </div>
+        <h3 class="proj-name">image_enchancer</h3>
+        <p class="proj-cat">Tools</p>
+      </a>
+
+      <a class="project-card" href="https://github.com/nivas1899" target="_blank" rel="noopener">
+        <div class="proj-stack" data-motif="doc">
+          <span class="proj-sheet"></span><span class="proj-sheet"></span>
+          <span class="proj-face">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 6h14l9 9v27H13z"/><path d="M27 6v9h9M19 26h12M19 33h12"/></svg>
+          </span>
+        </div>
+        <h3 class="proj-name">WordMerger</h3>
+        <p class="proj-cat">Tools</p>
+      </a>
+
+      <a class="project-card" href="https://github.com/nivas1899" target="_blank" rel="noopener">
+        <div class="proj-stack" data-motif="key">
+          <span class="proj-sheet"></span><span class="proj-sheet"></span>
+          <span class="proj-face">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 20h22M13 27h14M9 12h30v24H9z"/></svg>
+          </span>
+        </div>
+        <h3 class="proj-name">typing_test_tool</h3>
+        <p class="proj-cat">Tools / Python</p>
+      </a>
+
+      <a class="project-card" href="https://github.com/nivas1899" target="_blank" rel="noopener">
+        <div class="proj-stack" data-motif="bot">
+          <span class="proj-sheet"></span><span class="proj-sheet"></span>
+          <span class="proj-face">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="15" width="30" height="22" rx="5"/><circle cx="19" cy="26" r="3"/><circle cx="29" cy="26" r="3"/><path d="M24 15V8M18 42h12"/></svg>
+          </span>
+        </div>
+        <h3 class="proj-name">RESUME-helper-chatbot</h3>
+        <p class="proj-cat">AI / Tools</p>
+      </a>
+
+    </div>
+
+    <p class="page-foot mono">
+      More on <a href="https://github.com/nivas1899" target="_blank" rel="noopener">github.com/nivas1899</a>
+    </p>
+  </div>
+</main>
 
 <div id="scrollWrapper">
 
