@@ -669,8 +669,12 @@
 
 </div>
 
+<!-- FontLoader is NOT loaded separately: r128 still bundles it in the core
+     build. The examples/js/loaders/FontLoader.js path 404s on jsdelivr, so
+     the extra tag was a dead request Chrome then blocked as a non-script
+     response — visible as a console error on every page load while the
+     type built fine from core anyway. -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FontLoader.js"></script>
 <!-- Fat-line pipeline. WebGL silently ignores linewidth on LineBasicMaterial
      (always 1px), which renders outlined type as an invisible hairline once
      the camera pulls it up to full-screen size. LineMaterial draws strokes as
