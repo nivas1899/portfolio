@@ -1655,14 +1655,14 @@ body.light-view .pill {
 .about-cta:hover { transform: translateY(-2px); opacity: 0.9; }
 .about-cta:focus-visible { outline: 1px solid var(--border-bright); outline-offset: 3px; }
 
+/* A plainly framed portrait. An earlier version masked its edges away so it
+   melted into the page; that is deliberately gone — the photo reads as a
+   photo, with the same border and radius as every other surface here. */
 .about-photo {
   border-radius: 16px;
   overflow: hidden;
-  /* The graded portrait's own vignette lands within a shade or two of the
-     page, so a mask finishes the blend and the frame edge disappears
-     entirely — the cutout look, without cutting anything out. */
-  -webkit-mask-image: radial-gradient(78% 72% at 50% 45%, #000 55%, transparent 100%);
-  mask-image: radial-gradient(78% 72% at 50% 45%, #000 55%, transparent 100%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
 }
 .about-photo img { width: 100%; height: auto; display: block; }
 
