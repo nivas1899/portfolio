@@ -71,7 +71,13 @@
       </svg>
     </button>
 
-    <button class="nav-avatar pill" id="navAvatar" type="button" aria-label="Jump to contact">N</button>
+    <!-- Face rather than an initial, same as the reference's rail. The "N"
+         stays underneath as the fallback if the crop ever fails to load. -->
+    <button class="nav-avatar pill" id="navAvatar" type="button" aria-label="Jump to contact">
+      <img src="assets/nivas-avatar.webp" width="176" height="176" alt=""
+           onerror="this.remove()">
+      <span aria-hidden="true">N</span>
+    </button>
   </div>
 </nav>
 
@@ -111,12 +117,14 @@
   <div class="page-inner">
     <div class="bento">
 
-      <!-- Identity. The photo is a slot: drop assets/nivas.jpg in and it
-           appears, and until then the onerror fallback shows the monogram
+      <!-- Identity. Portrait is graded at build time (greyscale, background
+           thrown out of focus and sunk, vignetted into the card) — no CSS
+           filter, so it costs nothing at runtime. The onerror monogram
+           fallback stays, so losing the asset degrades to a designed state
            rather than a broken frame. -->
       <section class="bento-card card-bio">
         <div class="bio-photo" id="bioPhoto">
-          <img src="assets/nivas.jpg" alt="Nivas Babu"
+          <img src="assets/nivas.webp" width="900" height="1200" alt="Nivas Babu"
                onerror="document.getElementById('bioPhoto').classList.add('no-photo')">
           <span class="bio-monogram" aria-hidden="true">NB</span>
         </div>

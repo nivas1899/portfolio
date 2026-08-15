@@ -12,3 +12,7 @@ Thumbs.db
 
 # Local build/session notes, not part of the site
 logs/
+
+# Source photo for assets/nivas.webp — the graded WebP is what ships;
+# the raw phone original is kept locally only.
+WhatsApp Image*.jpeg
