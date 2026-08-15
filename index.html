@@ -54,29 +54,17 @@
   </div>
 
   <div class="nav-utility">
-    <!-- Scroll velocity off the virtual scroll engine. Decorative telemetry,
-         so it is hidden from assistive tech rather than announced on every
-         frame it changes. -->
-    <div class="nav-readout pill mono" id="navReadout" aria-hidden="true">
-      <span id="navReadoutValue">0</span><span class="nav-readout-unit">px/s</span>
-    </div>
-
-    <button class="nav-icon-btn pill" id="navSound" type="button"
-            aria-pressed="false" aria-label="Ambient sound: off">
-      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
-           stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M11 5 6.5 9H3v6h3.5L11 19V5Z"/>
-        <g class="icon-waves"><path d="M15 9.5a4 4 0 0 1 0 5"/><path d="M17.8 7a8 8 0 0 1 0 10"/></g>
-        <g class="icon-mute"><path d="m16.8 9.8 4.4 4.4"/><path d="m21.2 9.8-4.4 4.4"/></g>
-      </svg>
-    </button>
-
-    <!-- Face rather than an initial, same as the reference's rail. The "N"
-         stays underneath as the fallback if the crop ever fails to load. -->
-    <button class="nav-avatar pill" id="navAvatar" type="button" aria-label="Jump to contact">
-      <img src="assets/nivas-avatar.webp" width="176" height="176" alt=""
-           onerror="this.remove()">
-      <span aria-hidden="true">N</span>
+    <!-- The rail's one utility control: the face IS the button, and it opens
+         the About view. Labelled in text beside the crop rather than by the
+         crop alone — a bare portrait reads as decoration, and nothing about
+         a photo tells you it is the way into "Who's Nivas?". -->
+    <button class="nav-profile pill" id="navProfile" type="button" data-goto="about">
+      <span class="nav-profile-face" aria-hidden="true">
+        <img src="assets/nivas-avatar.webp" width="176" height="176" alt=""
+             onerror="this.remove()">
+        <span class="nav-profile-monogram">N</span>
+      </span>
+      <span class="nav-profile-label">Profile</span>
     </button>
   </div>
 </nav>
@@ -260,10 +248,15 @@
       </section>
 
     </div>
+  </div>
+</main>
 
-    <!-- About. Sits below the bento on the Dashboard scroll, which is where
-         the reference keeps its own "who is this" section, rather than
-         claiming a fourth tab in the rail. -->
+<!-- About. Its own view rather than a tail on the Dashboard scroll: the rail's
+     profile button is the way in, and a destination you are sent to should not
+     open three screens above itself. No tab of its own — the face is the
+     control, which is why the rail still carries three tabs and not four. -->
+<main class="page" id="pageAbout" hidden>
+  <div class="page-inner">
     <section class="about">
 
       <div class="about-copy">

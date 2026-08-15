@@ -337,88 +337,88 @@ body::before {
   gap: 0.55rem;
 }
 
-.nav-readout {
-  padding: 0.6rem 1rem;
-  font-size: 0.72rem;
-  letter-spacing: 0.08em;
-  color: var(--text-dim);
-  white-space: nowrap;
-}
-
-/* Tabular figures plus a reserved column: the readout changes every frame
-   while the camera is moving, and a proportional number would shunt the two
-   pills beside it left and right as the digit count changed. */
-#navReadoutValue {
-  display: inline-block;
-  min-width: 3.2ch;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Explicit margin, not whitespace between the spans: the pill is a flex
-   container, so a literal space in the markup is not rendered and the value
-   would butt straight against its unit. */
-.nav-readout-unit {
-  margin-left: 0.35ch;
-  color: var(--text-faint);
-}
-
-.nav-icon-btn,
-.nav-avatar {
-  justify-content: center;
-  width: 2.45rem;
-  height: 2.45rem;
-  padding: 0;
+/* Padded on the left by the face's own inset so the crop sits centred in the
+   cap, and on the right by the label's optical gap — a symmetric pill would
+   leave the round face crowded against the border. */
+.nav-profile {
+  gap: 0.55rem;
+  padding: 0.3rem 0.95rem 0.3rem 0.3rem;
   color: var(--text-dim);
   cursor: pointer;
   transition: color 0.25s ease, border-color 0.25s ease;
 }
 
-.nav-icon-btn:hover,
-.nav-avatar:hover {
+.nav-profile:hover,
+.nav-profile:focus-visible {
   color: var(--text);
   border-color: var(--border-bright);
 }
 
-.nav-icon-btn svg { width: 15px; height: 15px; }
-
-/* Icon carries both states and swaps which half is drawn, so the speaker
-   body never re-renders and the toggle reads as one object changing. */
-.nav-icon-btn .icon-waves { opacity: 0; }
-.nav-icon-btn.is-on .icon-waves { opacity: 1; }
-.nav-icon-btn.is-on .icon-mute { opacity: 0; }
-.nav-icon-btn.is-on { color: var(--text); }
-
-/* The photo covers the whole pill; the initial sits beneath it and only
-   becomes visible if the image is removed by its own onerror. */
-.nav-avatar {
+/* The crop is its own round element inside the pill rather than the pill's
+   background: the button has to hold a text label too, and a photo stretched
+   under type is unreadable at any opacity. */
+.nav-profile-face {
   position: relative;
+  flex: none;
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 50%;
   overflow: hidden;
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--text);
   background: rgba(38, 38, 38, 0.85);
 }
 
-.nav-avatar img {
+/* Explicitly stacked above the monogram. The photo comes FIRST in the markup,
+   so without this the fallback letter paints over the face it is meant to
+   stand in for — an "N" sitting on top of the portrait. */
+.nav-profile-face img {
   position: absolute;
   inset: 0;
+  z-index: 1;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: inherit;
+}
+
+/* Sits beneath the photo and only surfaces if the image removes itself via
+   its own onerror, so the button never collapses to an empty circle. */
+.nav-profile-monogram {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.nav-profile-label {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+/* The active view owns the control, matching how a tab reads when its page
+   is open — otherwise the only lit thing in the rail would be a tab that is
+   no longer the current view. */
+.nav-profile.is-active {
+  color: var(--text);
+  border-color: var(--border-bright);
 }
 
 /* ---------- rail responsiveness ----------
-   Shed the optional pieces outward-in: the stamp first, then the velocity
-   readout, then the name — the tabs are the only part that must survive. */
+   Shed the optional pieces outward-in: the stamp first, then the profile
+   button's label, then the name — the tabs are the only part that must
+   survive. The face never goes, because it is the control itself. */
 @media (max-width: 1080px) {
   .nav-brand-stamp { display: none; }
 }
 
 @media (max-width: 900px) {
-  .nav-readout { display: none; }
+  .nav-profile-label { display: none; }
+  .nav-profile { padding: 0.3rem; }
 }
 
 @media (max-width: 720px) {
@@ -1575,14 +1575,14 @@ body.light-view .pill {
 /* ============================================================
    ABOUT — "Who's Nivas?"
    ============================================================ */
+/* No top rule or offset any more: this opens its own view rather than
+   trailing the Dashboard's bento, and a divider under the rail would be
+   separating the section from nothing. */
 .about {
   display: grid;
   grid-template-columns: 1.05fr 0.9fr 0.85fr;
   gap: 2.5rem;
   align-items: start;
-  margin-top: 5rem;
-  padding-top: 3.5rem;
-  border-top: 1px solid var(--border);
 }
 
 .about-title {
@@ -2112,6 +2112,13 @@ body.light-view .pill {
     right: auto;
     top: 1em;
   }
+
+  /* The frame fades its outer 7% so off-axis cards leave the shot softly.
+     At phone width that band is only ~27px, and the cards were reaching it —
+     the fade landed mid-word and read as broken text rather than as depth.
+     A narrower band plus an inset stage keeps the copy clear of it. */
+  .branch-viewport { --edge-fade: 3%; }
+  .branch-stage { padding-inline: 0.75rem; }
 
   .trunk { left: calc(var(--branch-gutter) / 2); }
 }

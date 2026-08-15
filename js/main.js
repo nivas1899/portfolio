@@ -227,19 +227,69 @@ window.addEventListener(
   { passive: false }
 );
 
-let touchStartY = null;
-window.addEventListener('touchstart', (e) => { touchStartY = e.touches[0].clientY; }, { passive: true });
+/* Touch needs a dead zone before it drives anything. The few pixels of drift
+   that ride along with an ordinary tap were being multiplied straight into
+   the virtual scroll, so on a phone the flight lurched the instant you put a
+   finger down — it read as the site scrolling itself. A tap now has to grow
+   into a real drag before the camera moves at all, and the slop it took to
+   get there is discarded rather than applied as one jump. */
+const TOUCH_SLOP = 10;  // px of finger travel before a touch becomes a drag
+const TOUCH_GAIN = 1.9; // finger px -> virtual px; 19 screens is a long flight
+
+let touchY = null;
+let touchDragging = false;
+
+function endTouch() {
+  touchY = null;
+  touchDragging = false;
+}
+
 window.addEventListener(
-  'touchmove',
+  'touchstart',
   (e) => {
-    if (touchStartY === null || pageIsOpen()) return;
-    const dy = touchStartY - e.touches[0].clientY;
-    touchStartY = e.touches[0].clientY;
-    cancelNavFlight();
-    targetY = clamp(targetY + dy * 2.6, 0, TOTAL);
+    /* Single finger only — a pinch or a two-finger gesture is not a scroll,
+       and reading touches[0] through one would fling the camera sideways. */
+    if (e.touches.length !== 1 || pageIsOpen()) return endTouch();
+    /* A finger down on a control is aiming at that control. Without this,
+       tapping the profile button also shoved the flight along under it.
+       The listener is on window, so the target is not guaranteed to be an
+       Element — closest() does not exist on the document or on window, and
+       calling it blind threw and killed the whole gesture. */
+    const t = e.target;
+    if (t instanceof Element && t.closest('button, a, input, select, textarea')) {
+      return endTouch();
+    }
+    touchY = e.touches[0].clientY;
+    touchDragging = false;
   },
   { passive: true }
 );
+
+window.addEventListener(
+  'touchmove',
+  (e) => {
+    if (touchY === null || e.touches.length !== 1 || pageIsOpen()) return;
+    const y = e.touches[0].clientY;
+    const dy = touchY - y;
+
+    if (!touchDragging) {
+      if (Math.abs(dy) < TOUCH_SLOP) return; // still a tap
+      /* Re-anchor so the slop is spent getting here rather than delivered
+         as a jump on the first frame of the drag. */
+      touchDragging = true;
+      touchY = y;
+      return;
+    }
+
+    touchY = y;
+    cancelNavFlight();
+    targetY = clamp(targetY + dy * TOUCH_GAIN, 0, TOTAL);
+  },
+  { passive: true }
+);
+
+window.addEventListener('touchend', endTouch, { passive: true });
+window.addEventListener('touchcancel', endTouch, { passive: true });
 
 window.addEventListener('keydown', (e) => {
   if (pageIsOpen()) return; // arrows/space belong to the open page
@@ -1201,7 +1251,7 @@ const progressFill = document.getElementById('progressFill');
 const progressReadout = document.getElementById('progressReadout');
 
 /* =============================================================
-   5b. NAV RAIL — section tabs, velocity readout, ambient sound
+   5b. NAV RAIL — view tabs and the profile button
    ============================================================= */
 
 /* ---- section tabs ----
@@ -1211,20 +1261,35 @@ const progressReadout = document.getElementById('progressReadout');
 const tabsInner = document.querySelector('.nav-tabs-inner');
 const tabGlide = document.getElementById('navTabGlide');
 
-const NAV_TABS = Array.from(document.querySelectorAll('.nav-tab')).map((el) => {
-  const view = el.dataset.view;
-  const node = document.getElementById('page' + view.charAt(0).toUpperCase() + view.slice(1));
-  if (!node) {
+/* A view name maps to a page element by convention, so a view exists as soon
+   as its <main class="page" id="page…"> does. The tab rail is no longer the
+   registry of views — the About view is reached from the profile button and
+   has no tab at all — so resolution lives here, where every entry point can
+   share it. */
+function pageFor(view) {
+  return document.getElementById('page' + view.charAt(0).toUpperCase() + view.slice(1));
+}
+
+/* One place decides whether a control is live or pending, so a tab, the
+   profile button and any data-goto in a page all report an unbuilt view the
+   same way. */
+function bindViewControl(el, view) {
+  if (!pageFor(view)) {
     el.classList.add('is-pending');
     el.disabled = true;
     el.title = 'Not built yet';
-  } else {
-    el.addEventListener('click', () => setView(view));
+    return false;
   }
-  return { el, view, node };
+  el.addEventListener('click', () => setView(view));
+  return true;
+}
+
+const NAV_TABS = Array.from(document.querySelectorAll('.nav-tab')).map((el) => {
+  const view = el.dataset.view;
+  bindViewControl(el, view);
+  return { el, view, node: pageFor(view) };
 });
 
-const LIVE_TABS = NAV_TABS.filter((t) => t.node);
 let activeTab = null;
 
 /* Measured off offsetLeft/offsetWidth rather than getBoundingClientRect:
@@ -1277,29 +1342,32 @@ const landingChrome = [
   document.querySelector('.hud-bottom'),
   document.getElementById('scrollCue'),
 ];
+const navProfile = document.getElementById('navProfile');
 
 function setView(view) {
   if (view === currentView) return;
-  const prev = NAV_TABS.find((t) => t.view === currentView);
-  const next = NAV_TABS.find((t) => t.view === view);
+  /* Resolved off the page elements, not the tab rail: a view with no tab
+     still has to open, close and fade like any other. */
+  const prevView = currentView;
+  const prevNode = prevView === 'landing' ? null : pageFor(prevView);
+  const nextNode = view === 'landing' ? null : pageFor(view);
   currentView = view;
 
-  if (prev && prev.node) {
-    const node = prev.node;
-    node.classList.remove('is-open');
+  if (prevNode) {
     /* hidden only after the fade, or the page vanishes instantly and the
        transition never runs. */
-    setTimeout(() => { if (currentView !== prev.view) node.hidden = true; }, 320);
+    prevNode.classList.remove('is-open');
+    setTimeout(() => { if (currentView !== prevView) prevNode.hidden = true; }, 320);
   }
 
-  if (next && next.node) {
-    next.node.hidden = false;
-    next.node.scrollTop = 0;
+  if (nextNode) {
+    nextNode.hidden = false;
+    nextNode.scrollTop = 0;
     /* Two frames: the browser has to lay the element out at opacity 0
        before the class change can be seen as a transition rather than as
        the element simply appearing. */
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (currentView === next.view) next.node.classList.add('is-open');
+      if (currentView === view) nextNode.classList.add('is-open');
     }));
   }
 
@@ -1316,7 +1384,10 @@ function setView(view) {
     el.style.pointerEvents = onLanding ? '' : 'none';
   });
 
-  setActiveTab(next || null, true);
+  setActiveTab(NAV_TABS.find((t) => t.view === view && t.node) || null, true);
+  /* About has no tab, so the rail would show nothing lit while its page is
+     open. The profile button carries the active state for its own view. */
+  navProfile.classList.toggle('is-active', view === 'about');
   cancelNavFlight();
 }
 
@@ -1376,23 +1447,18 @@ function bindTilt(page) {
   page.addEventListener('pointerleave', () => { if (active) { clear(active); active = null; } });
 }
 
+/* Every page, not just the tabbed ones — a view reached from the profile
+   button holds the same cards as one reached from the rail. */
 if (!prefersReduced) {
-  NAV_TABS.forEach((t) => { if (t.node) bindTilt(t.node); });
+  document.querySelectorAll('.page').forEach(bindTilt);
 }
 
-/* Any control anywhere can route to a view by carrying data-goto. Resolved
-   against the same page elements the rail uses, so a view is offered or
-   marked pending consistently wherever it appears — the explore row at the
-   end of the flight gets this for free, and so does anything added later. */
+/* Any control anywhere can route to a view by carrying data-goto, through the
+   same resolver the rail uses — so a view is offered or marked pending
+   consistently wherever it appears. The profile button is one of these, and
+   the explore row at the end of the flight gets it for free. */
 document.querySelectorAll('[data-goto]').forEach((el) => {
-  const view = el.dataset.goto;
-  if (!NAV_TABS.some((t) => t.view === view && t.node)) {
-    el.classList.add('is-pending');
-    el.disabled = true;
-    el.title = 'Not built yet';
-    return;
-  }
-  el.addEventListener('click', () => setView(view));
+  bindViewControl(el, el.dataset.goto);
 });
 
 /* Esc is the expected way out of a full-screen view. */
@@ -1421,129 +1487,8 @@ function goToContact() {
   flyTo(beatAnchor(contact));
 }
 
-document.getElementById('navAvatar').addEventListener('click', goToContact);
 document.querySelectorAll('[data-goto-contact]').forEach((el) => {
   el.addEventListener('click', goToContact);
-});
-
-/* ---- velocity readout ----
-   Reads the eased currentY, not the raw input, so the number is the speed
-   the camera is actually travelling — it keeps counting down through the
-   glide after the wheel stops, which is the whole point of showing it. */
-const navReadoutValue = document.getElementById('navReadoutValue');
-let velSmoothed = 0;
-let velShown = -1;
-let velPrevY = 0;
-let velPrevT = performance.now();
-
-function updateVelocity() {
-  const now = performance.now();
-  const dt = Math.max(now - velPrevT, 1) / 1000;
-  const inst = Math.abs(currentY - velPrevY) / dt;
-  velPrevY = currentY;
-  velPrevT = now;
-  velSmoothed += (inst - velSmoothed) * 0.16;
-  if (velSmoothed < 0.5) velSmoothed = 0;
-
-  const shown = Math.round(velSmoothed);
-  if (shown === velShown) return; // avoid a DOM write on every idle frame
-  velShown = shown;
-  navReadoutValue.textContent = String(shown);
-}
-
-/* ---- ambient sound ----
-   Synthesised rather than loaded: a low detuned drone plus a band of noise,
-   which is all the starfield needs and costs no asset. Starts silent and
-   only builds on the first click, both because autoplay is blocked without
-   a gesture and because sound should never be the default on a portfolio. */
-const soundBtn = document.getElementById('navSound');
-const AMBIENT_GAIN = 0.085;
-let audioCtx = null;
-let audioBus = null;
-let soundOn = false;
-
-function buildAmbient() {
-  const Ctx = window.AudioContext || window.webkitAudioContext;
-  if (!Ctx) return false;
-
-  audioCtx = new Ctx();
-  audioBus = audioCtx.createGain();
-  audioBus.gain.value = 0;
-  audioBus.connect(audioCtx.destination);
-
-  const lp = audioCtx.createBiquadFilter();
-  lp.type = 'lowpass';
-  lp.frequency.value = 420;
-  lp.Q.value = 0.7;
-  lp.connect(audioBus);
-
-  /* A1 / E2 / A2 — a bare fifth-and-octave stack, no third, so the bed has
-     no key to clash with and reads as a hum rather than as music. */
-  [[55, 0.5], [82.4, 0.22], [110, 0.1]].forEach(([freq, level], i) => {
-    const osc = audioCtx.createOscillator();
-    osc.type = i === 2 ? 'triangle' : 'sine';
-    osc.frequency.value = freq;
-    osc.detune.value = (i - 1) * 7; // slight spread; perfectly tuned reads as synthetic
-    const g = audioCtx.createGain();
-    g.gain.value = level;
-    osc.connect(g).connect(lp);
-    osc.start();
-
-    /* Sub-audio LFO on each voice's gain, all at different rates so they
-       never re-phase — a flat drone gets noticed and then resented. */
-    const lfo = audioCtx.createOscillator();
-    lfo.frequency.value = 0.03 + i * 0.017;
-    const lfoDepth = audioCtx.createGain();
-    lfoDepth.gain.value = level * 0.5;
-    lfo.connect(lfoDepth).connect(g.gain);
-    lfo.start();
-  });
-
-  const len = Math.floor(audioCtx.sampleRate * 4);
-  const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-  const data = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-
-  const noise = audioCtx.createBufferSource();
-  noise.buffer = buf;
-  noise.loop = true;
-  const bp = audioCtx.createBiquadFilter();
-  bp.type = 'bandpass';
-  bp.frequency.value = 1100;
-  bp.Q.value = 0.6;
-  const ng = audioCtx.createGain();
-  ng.gain.value = 0.012;
-  noise.connect(bp).connect(ng).connect(audioBus);
-  noise.start();
-
-  return true;
-}
-
-function setSound(on) {
-  if (on && !audioCtx && !buildAmbient()) return;
-  if (!audioCtx) return;
-  if (audioCtx.state === 'suspended') audioCtx.resume();
-
-  const t = audioCtx.currentTime;
-  audioBus.gain.cancelScheduledValues(t);
-  audioBus.gain.setValueAtTime(audioBus.gain.value, t);
-  /* Ramped, not switched: an exponential-approach on the master bus is the
-     difference between the bed appearing and the page clicking at you. */
-  audioBus.gain.setTargetAtTime(on ? AMBIENT_GAIN : 0, t, on ? 0.9 : 0.35);
-
-  soundOn = on;
-  soundBtn.classList.toggle('is-on', on);
-  soundBtn.setAttribute('aria-pressed', String(on));
-  soundBtn.setAttribute('aria-label', on ? 'Ambient sound: on' : 'Ambient sound: off');
-}
-
-soundBtn.addEventListener('click', () => setSound(!soundOn));
-
-/* Tab-away should not leave a drone playing behind another tab. */
-document.addEventListener('visibilitychange', () => {
-  if (!audioCtx || !soundOn) return;
-  if (document.hidden) audioCtx.suspend();
-  else audioCtx.resume();
 });
 
 /* =============================================================
@@ -1564,7 +1509,7 @@ const prunedEls = gsap.utils.toArray('[data-pruned]');
    cards are grandchildren of the list and a single ancestor perspective
    would not reach them without preserve-3d on every level between. */
 const CARD_SWING = 42;
-const CARD_SHIFT = 120;
+let CARD_SHIFT = 120;
 
 function cardDirection(i) {
   return branchRows[i] && branchRows[i].classList.contains('right') ? 1 : -1;
@@ -1598,13 +1543,39 @@ const FOCUS_SPAN = 0.86;
    its own just made one card bigger than its siblings — the frame never
    moved, so nothing read as approach. Positive Z is toward the viewer, and
    the frame's `perspective: 1500px` turns it into real magnification. */
-const DOLLY_IN = 380;    // settled on a card — pushed in
-const DOLLY_BACK = -160; // between cards — pulled back for the travel
+let DOLLY_IN = 380;    // settled on a card — pushed in
+let DOLLY_BACK = -160; // between cards — pulled back for the travel
 /* How much the camera tracks sideways onto the focused card. Full tracking
    would centre it and lose the alternating left/right composition; none at
    all lets the outer edge clip once the dolly magnifies the rig past the
    frame width. */
-const FOLLOW_X = 0.72;
+let FOLLOW_X = 0.72;
+
+/* Every number above frames a ~1000px stage. A phone frame is barely a third
+   of that, and the rig's own edge mask starts 7% in — so an unscaled 380px
+   dolly (≈34% magnification under the frame's perspective) plus a 120px
+   lateral shift drove card copy straight into the fade, which stops reading
+   as "out of shot" and starts reading as clipped words mid-sentence. The rig
+   is therefore framed against the viewport rather than against a fixed idea
+   of one. Matches the CSS breakpoint that restacks the rows onto one rail. */
+const BRANCH_WIDE = 760;
+
+/* Shared by the profile beat's entrance, which is framed the same way and
+   overflows a phone for the same reason. */
+let BEAT_SCALE = 1;
+
+function tuneBranchRig() {
+  const s = clamp(window.innerWidth / BRANCH_WIDE, 0.34, 1);
+  BEAT_SCALE = s;
+  CARD_SHIFT = 120 * s;
+  DOLLY_IN = 380 * s;
+  DOLLY_BACK = -160 * s;
+  /* Below the breakpoint the rows are already a single column beside the
+     trunk — there is no alternating composition left for the sideways track
+     to preserve, and tracking only costs frame width the cards need. */
+  FOLLOW_X = window.innerWidth <= BRANCH_WIDE ? 0.2 : 0.72;
+}
+tuneBranchRig();
 
 let cardCenters = null;
 
@@ -1707,15 +1678,19 @@ function updateProfileBeat(localT) {
   const photoE = profileEase(clamp(localT / 0.64, 0, 1));
   const copyE = profileEase(clamp((localT - 0.15) / 0.64, 0, 1));
 
+  /* Entrance offsets are scaled with the frame for the same reason the rig's
+     are: an unscaled 90px slide is a quarter of a phone's width, so the half
+     that has not landed yet sits outside the viewport instead of just off
+     its mark. */
   gsap.set(profilePhoto, {
     opacity: photoE,
-    x: -90 * (1 - photoE),
+    x: -90 * BEAT_SCALE * (1 - photoE),
     z: -180 * (1 - photoE),
     rotationY: 26 * (1 - photoE),
   });
   gsap.set(profileCopy, {
     opacity: copyE,
-    x: 80 * (1 - copyE),
+    x: 80 * BEAT_SCALE * (1 - copyE),
     z: -140 * (1 - copyE),
     rotationY: -20 * (1 - copyE),
   });
@@ -1813,7 +1788,6 @@ function tick() {
     if (Math.abs(targetY - currentY) < 0.05) currentY = targetY;
   }
   update(TOTAL > 0 ? clamp(currentY / TOTAL, 0, 1) : 0);
-  updateVelocity();
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
@@ -1833,6 +1807,9 @@ window.addEventListener('resize', () => {
   /* Card heights change with the copy's wrapping, so the rail has to be
      re-measured before the next frame pans to a stale offset. */
   cardCenters = null;
+  /* Crossing the branch breakpoint restacks the rows, which changes what the
+     rig has room to move within. */
+  tuneBranchRig();
   /* Tab padding and font-size step down at breakpoints, so the glide is
      re-measured too — it is the one element sized in absolute pixels. */
   moveGlide(false);
