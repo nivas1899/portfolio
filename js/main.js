@@ -291,6 +291,94 @@ const EASE = prefersReduced ? 1 : 0.05;
 let renderer, scene, camera, starField;
 const worldGroup = new THREE.Group();
 
+/* =============================================================
+   3a. REPEL — the starfield parts around the pointer
+
+   Patched into the stock points shader via onBeforeCompile rather than
+   swapped for a ShaderMaterial of our own: size attenuation, fog and
+   opacity are all already correct in the built-in program, and
+   reimplementing them by hand is three chances to drift from what the
+   rest of the scene does. We only add a displacement.
+
+   It runs in the VERTEX shader for the obvious reason — 4200 stars
+   reprojected in JS every frame is work the GPU is already doing.
+   ============================================================= */
+
+/* Displacement is measured in aspect-corrected NDC, i.e. units of half the
+   viewport HEIGHT, so the bubble stays circular on any window. */
+const REPEL_RADIUS = 0.75;
+const REPEL_STRENGTH = 0.42;
+/* Near stars sweep aside while the deep field barely moves — that gradient
+   is what makes the gesture read as parting a volume rather than smearing a
+   flat image. Derived from FIELD_DEPTH rather than hardcoded: the starfield
+   is thousands of units deep and scales with the sequence, so a fixed depth
+   put essentially every visible star on the clamp floor and cut the push to
+   about a pixel. The floor is high enough that the far field still reacts. */
+const REPEL_DEPTH_FRAC = 0.55;
+const REPEL_MIN_FAC = 0.35;
+
+let repelUniforms = null;
+
+function attachRepel(material) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uRepelPointer = { value: new THREE.Vector2(0, 0) };
+    shader.uniforms.uRepelAmount = { value: 0 };
+    shader.uniforms.uRepelAspect = { value: window.innerWidth / window.innerHeight };
+
+    shader.vertexShader = shader.vertexShader.replace(
+      'void main() {',
+      `uniform vec2 uRepelPointer;
+       uniform float uRepelAmount;
+       uniform float uRepelAspect;
+       void main() {`
+    );
+
+    /* project_vertex is where the stock shader lands gl_Position, so the
+       clip-space value we need already exists — append rather than rebuild. */
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <project_vertex>',
+      `#include <project_vertex>
+       if (uRepelAmount > 0.0001 && gl_Position.w > 0.0) {
+         vec2 ndc = gl_Position.xy / gl_Position.w;
+         /* Corrected space for the measurement, raw NDC for the write-back,
+            or the push comes out elliptical on a wide viewport. */
+         vec2 d = (ndc - uRepelPointer) * vec2(uRepelAspect, 1.0);
+         float dist = length(d);
+         /* Written as 1 - smoothstep(0, r, d), NOT smoothstep(r, 0, d): the
+            GLSL spec leaves smoothstep undefined when edge0 >= edge1, and
+            the reversed form silently returned zero here — compiled, bound,
+            uniforms correct on the GPU, and no displacement at all. */
+         float fall = 1.0 - smoothstep(0.0, ${REPEL_RADIUS.toFixed(3)}, dist);
+         float depthFac = clamp(1.0 - (-mvPosition.z) / ${(FIELD_DEPTH * REPEL_DEPTH_FRAC).toFixed(1)}, ${REPEL_MIN_FAC.toFixed(2)}, 1.0);
+         /* max() guards the exact-centre case, where the direction is
+            undefined and normalize() would emit NaN and kill the vertex. */
+         vec2 dir = d / max(dist, 1e-4);
+         ndc += vec2(dir.x / uRepelAspect, dir.y) * fall * uRepelAmount * depthFac;
+         gl_Position.xy = ndc * gl_Position.w;
+       }`
+    );
+
+    repelUniforms = shader.uniforms;
+  };
+}
+
+/* Eased separately from the raw pointer so the bubble has a little mass —
+   snapping it to the cursor makes the field look attached to the mouse
+   rather than pushed by it. */
+const repel = { x: 0, y: 0, amount: 0 };
+
+function updateRepel() {
+  if (!repelUniforms) return;
+  const tx = ptr.x * 2 - 1;
+  const ty = 1 - ptr.y * 2;
+  repel.x += (tx - repel.x) * 0.18;
+  repel.y += (ty - repel.y) * 0.18;
+  const target = ptr.active ? REPEL_STRENGTH : 0;
+  repel.amount += (target - repel.amount) * 0.09;
+  repelUniforms.uRepelPointer.value.set(repel.x, repel.y);
+  repelUniforms.uRepelAmount.value = repel.amount;
+}
+
 function initScene() {
   const canvas = document.getElementById('webglBg');
   if (!canvas || typeof THREE === 'undefined') return false;
@@ -309,7 +397,13 @@ function initScene() {
   camera.position.set(0, 0, 0);
   scene.add(worldGroup);
 
-  const starCount = 4200;
+  /* Sized against what the fog actually lets through, not against the total.
+     Stars are spread over the full FIELD_DEPTH so the camera has something to
+     fly past for the whole sequence, but scene.fog cuts everything beyond
+     4600 units — at 4200 stars only ~680 were ever visible at once, each one
+     or two pixels, which is far too sparse for the pointer to visibly part.
+     This is a deliberate density increase, not just a repel tuning knob. */
+  const starCount = 16000;
   const positions = new Float32Array(starCount * 3);
   for (let i = 0; i < starCount; i++) {
     positions[i * 3] = (Math.random() - 0.5) * 3400;
@@ -318,10 +412,9 @@ function initScene() {
   }
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  starField = new THREE.Points(
-    starGeo,
-    new THREE.PointsMaterial({ color: 0xffffff, size: 1.9, sizeAttenuation: true, transparent: true, opacity: 0.85 })
-  );
+  const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.9, sizeAttenuation: true, transparent: true, opacity: 0.85 });
+  if (!prefersReduced) attachRepel(starMat);
+  starField = new THREE.Points(starGeo, starMat);
   scene.add(starField);
 
   const orbCanvas = document.createElement('canvas');
@@ -1450,6 +1543,7 @@ function update(p) {
       });
     }
 
+    updateRepel();
     renderFrame();
   }
 
@@ -1523,6 +1617,7 @@ window.addEventListener('resize', () => {
     sceneRT.setSize(Math.ceil(window.innerWidth * dpr), Math.ceil(window.innerHeight * dpr));
     simMat.uniforms.uAspect.value = window.innerWidth / window.innerHeight;
   }
+  if (repelUniforms) repelUniforms.uRepelAspect.value = window.innerWidth / window.innerHeight;
   syncLineResolution();
   lockups.forEach(fitLockup);
   rings.forEach(fitRing);
