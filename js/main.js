@@ -1411,14 +1411,19 @@ if (document.fonts && document.fonts.ready) {
   document.fonts.ready.then(() => moveGlide(false));
 }
 
-document.getElementById('navAvatar').addEventListener('click', () => {
+/* Contact lives in the flight, not on a page, so anything pointing at it has
+   to leave the open page first — flying the camera underneath a full-screen
+   overlay would look like the click did nothing. */
+function goToContact() {
   const contact = SEQUENCE.find((ph) => ph.id === 'contact');
   if (!contact) return;
-  /* Contact lives in the flight, so leave whatever page is open first —
-     flying the camera underneath a full-screen overlay would look like
-     the click did nothing. */
   setView('landing');
   flyTo(beatAnchor(contact));
+}
+
+document.getElementById('navAvatar').addEventListener('click', goToContact);
+document.querySelectorAll('[data-goto-contact]').forEach((el) => {
+  el.addEventListener('click', goToContact);
 });
 
 /* ---- velocity readout ----

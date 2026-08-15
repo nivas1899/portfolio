@@ -1573,6 +1573,177 @@ body.light-view .pill {
 }
 
 /* ============================================================
+   ABOUT — "Who's Nivas?"
+   ============================================================ */
+.about {
+  display: grid;
+  grid-template-columns: 1.05fr 0.9fr 0.85fr;
+  gap: 2.5rem;
+  align-items: start;
+  margin-top: 5rem;
+  padding-top: 3.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.about-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(2.6rem, 6vw, 4.4rem);
+  line-height: 0.92;
+  letter-spacing: -0.03em;
+  margin-bottom: 1.8rem;
+}
+
+.about-title span { display: block; }
+
+/* Stroke-only, matching the outlined type in the 3D flight. -webkit- prefix
+   is not optional here: text-stroke is still unprefixed-unsupported, and
+   without it the word renders as invisible transparent text. */
+.about-title-hollow {
+  color: transparent;
+  -webkit-text-stroke: 1px var(--text-dim);
+}
+
+.about-title-solid {
+  color: var(--text);
+  padding-left: 1.6em;
+  margin-top: -0.08em;
+}
+
+.about-copy p {
+  color: var(--text-dim);
+  font-size: 0.95rem;
+  line-height: 1.75;
+  margin-bottom: 1.1rem;
+  max-width: 46ch;
+}
+
+.about-copy strong { color: var(--text); font-weight: 500; }
+
+/* float, not initial-letter — Firefox still does not support the latter,
+   and this has to look the same everywhere. */
+.dropcap {
+  float: left;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 3.4rem;
+  line-height: 0.82;
+  padding: 0.06em 0.14em 0 0;
+  color: var(--text);
+}
+
+.about-signoff {
+  font-family: var(--font-mono);
+  font-size: 0.8rem !important;
+  color: var(--text-faint) !important;
+  padding-top: 0.4rem;
+}
+
+.about-cta {
+  margin-top: 0.8rem;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  letter-spacing: 0.08em;
+  color: var(--bg);
+  background: var(--text);
+  border: 0;
+  border-radius: 999px;
+  padding: 0.85rem 1.7rem;
+  cursor: pointer;
+  transition: transform 0.22s ease, opacity 0.22s ease;
+}
+.about-cta:hover { transform: translateY(-2px); opacity: 0.9; }
+.about-cta:focus-visible { outline: 1px solid var(--border-bright); outline-offset: 3px; }
+
+.about-photo {
+  border-radius: 16px;
+  overflow: hidden;
+  /* The graded portrait's own vignette lands within a shade or two of the
+     page, so a mask finishes the blend and the frame edge disappears
+     entirely — the cutout look, without cutting anything out. */
+  -webkit-mask-image: radial-gradient(78% 72% at 50% 45%, #000 55%, transparent 100%);
+  mask-image: radial-gradient(78% 72% at 50% 45%, #000 55%, transparent 100%);
+}
+.about-photo img { width: 100%; height: auto; display: block; }
+
+.about-side-label {
+  font-size: 0.62rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  margin-bottom: 0.7rem;
+}
+
+.about-email {
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 2px;
+}
+.about-email:hover { border-color: var(--border-bright); }
+
+.about-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  margin-top: 1.4rem;
+}
+.about-links a {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.42rem 0.9rem;
+  transition: color 0.22s ease, border-color 0.22s ease;
+}
+.about-links a:hover { color: var(--text); border-color: var(--border-bright); }
+
+/* Sticky notes as paper, not as colour. Each is nudged off square so the
+   stack reads as pinned rather than as a list of boxes. */
+.about-notes {
+  list-style: none;
+  margin-top: 2.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.about-notes li {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--text-dim);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  padding: 0.95rem 1.1rem;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.about-notes li:nth-child(1) { transform: rotate(-1.4deg); }
+.about-notes li:nth-child(2) { transform: rotate(0.9deg); }
+.about-notes li:nth-child(3) { transform: rotate(-0.6deg); }
+.about-notes li:hover { transform: rotate(0deg) translateY(-3px); }
+
+@media (max-width: 1080px) {
+  .about { grid-template-columns: 1fr 1fr; }
+  .about-side { grid-column: span 2; }
+  .about-notes { flex-direction: row; }
+  .about-notes li { flex: 1; }
+}
+@media (max-width: 720px) {
+  .about { grid-template-columns: 1fr; gap: 2rem; }
+  .about-side { grid-column: auto; }
+  .about-photo { max-width: 340px; }
+  .about-notes { flex-direction: column; }
+  .about-title-solid { padding-left: 0.8em; }
+}
+
+/* ============================================================
    PROJECTS
    ============================================================ */
 .project-grid {
