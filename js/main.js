@@ -1272,6 +1272,21 @@ function setView(view) {
 
 document.getElementById('navBrand').addEventListener('click', () => setView('landing'));
 
+/* Any control anywhere can route to a view by carrying data-goto. Resolved
+   against the same page elements the rail uses, so a view is offered or
+   marked pending consistently wherever it appears — the explore row at the
+   end of the flight gets this for free, and so does anything added later. */
+document.querySelectorAll('[data-goto]').forEach((el) => {
+  const view = el.dataset.goto;
+  if (!NAV_TABS.some((t) => t.view === view && t.node)) {
+    el.classList.add('is-pending');
+    el.disabled = true;
+    el.title = 'Not built yet';
+    return;
+  }
+  el.addEventListener('click', () => setView(view));
+});
+
 /* Esc is the expected way out of a full-screen view. */
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && currentView !== 'landing') setView('landing');

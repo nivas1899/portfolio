@@ -570,6 +570,21 @@
     <a href="https://tryhackme.com/p/nivx18" target="_blank" rel="noopener">tryhackme.com/p/nivx18</a>
     <a href="https://bugcrowd.com/h/nivxz" target="_blank" rel="noopener">bugcrowd.com/h/nivxz</a>
   </div>
+  <!-- The flight ends here, and the rail is the only other way onward — easy
+       to miss after a full-screen scroll. These offer the pages explicitly
+       at the one moment the reader has finished everything else.
+       data-goto resolves against a page element exactly as the rail's
+       data-view does, so an unbuilt page renders pending in both places and
+       creating it lights up both. -->
+  <nav class="explore" aria-label="Explore more">
+    <span class="explore-label mono">Explore more</span>
+    <span class="explore-opts">
+      <button class="explore-btn" type="button" data-goto="dashboard">Dashboard</button>
+      <button class="explore-btn" type="button" data-goto="projects">Projects</button>
+      <button class="explore-btn" type="button" data-goto="ai">AI</button>
+    </span>
+  </nav>
+
   <div class="contact-footline mono">INDIA · EARTH — STILL LEARNING</div>
 </footer>
 

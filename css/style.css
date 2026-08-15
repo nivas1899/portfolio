@@ -1116,6 +1116,63 @@ body.light-view .nav-icon-btn:hover,
 body.light-view .nav-avatar:hover { color: #14171c; border-color: rgba(16, 20, 28, 0.3); }
 body.light-view .nav-icon-btn.is-on { color: #14171c; }
 
+/* ---------- explore-more, closing the flight ---------- */
+.explore {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.8rem 1rem;
+  margin-top: 2.4rem;
+}
+
+.explore-label {
+  font-size: 0.62rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.explore-opts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+.explore-btn {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  padding: 0.5rem 1.05rem;
+  cursor: pointer;
+  transition: color 0.22s ease, border-color 0.22s ease, transform 0.22s ease;
+}
+
+.explore-btn::after {
+  content: "→";
+  margin-left: 0.5rem;
+  opacity: 0.55;
+}
+
+.explore-btn:hover {
+  color: var(--text);
+  border-color: var(--border-bright);
+  transform: translateY(-2px);
+}
+
+.explore-btn:focus-visible { outline: 1px solid var(--border-bright); outline-offset: 2px; }
+
+/* Same pending treatment as the rail's tabs, so an unbuilt page reads the
+   same way wherever it is offered. */
+.explore-btn.is-pending,
+.explore-btn.is-pending:hover {
+  color: #6e6e6e;
+  cursor: default;
+  transform: none;
+  border-color: var(--border);
+}
+.explore-btn.is-pending::after { content: "◦"; }
+
 /* ---------- shared card chrome ---------- */
 .bento-label {
   display: flex;
