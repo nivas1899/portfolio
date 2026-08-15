@@ -33,6 +33,37 @@
   --text-dim: #bcbcbc;
   --text-faint: #808080;
 
+  /* ---- glass ----
+     Cards are lighter than what they sit on, not darker: frosted glass
+     catches light. A translucent WHITE fill plus a blur is what lets the
+     starfield read through the card instead of being covered by it, which
+     is the whole reason the tab pages sit over the canvas at all. */
+  /* A gradient, not a flat fill. A real pane is brightest where light
+     enters it and falls off across its face; a single uniform alpha just
+     reads as a dark grey box no matter how much blur sits behind it. */
+  --glass-bg: linear-gradient(157deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.045) 42%, rgba(255, 255, 255, 0.025) 100%);
+  --glass-bg-hover: linear-gradient(157deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.07) 42%, rgba(255, 255, 255, 0.04) 100%);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-border-hover: rgba(255, 255, 255, 0.3);
+  --glass-edge: rgba(255, 255, 255, 0.55);
+  --glass-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+  --glass-blur: blur(22px) saturate(155%);
+
+  /* ---- functional colour ----
+     Colour carries meaning here and is not decoration: a hue tells you the
+     proficiency band of a skill or the class of a project, and nothing on
+     the page is tinted for looks alone. Kept desaturated enough to sit on
+     black without vibrating against it. Note this is a deliberate break
+     from the site's previous strict-monochrome rule. */
+  --c-strong: #5fe3a1;   /* 80+  — what I hunt with daily */
+  --c-mid:    #57c9f2;   /* 65-79 — solid, still sharpening */
+  --c-learn:  #f2b45c;   /* <65  — actively learning */
+  --c-ai:     #a98bf5;
+  --c-strong-dim: rgba(95, 227, 161, 0.13);
+  --c-mid-dim:    rgba(87, 201, 242, 0.13);
+  --c-learn-dim:  rgba(242, 180, 92, 0.13);
+  --c-ai-dim:     rgba(169, 139, 245, 0.13);
+
   /* type */
   --font-display: 'Space Grotesk', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', 'Courier New', monospace;
@@ -189,14 +220,17 @@ body::before {
 
 #nav > * { pointer-events: auto; }
 
+/* Same frosted surface as the cards, so the rail and the pages read as one
+   material rather than as chrome sitting on top of a different design. */
 .pill {
   display: flex;
   align-items: center;
-  border: 1px solid var(--border);
+  border: 1px solid var(--glass-border);
   border-radius: 999px;
-  background: rgba(19, 19, 19, 0.78);
-  backdrop-filter: blur(14px) saturate(120%);
-  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  background: var(--glass-bg);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 #nav button:focus-visible,
@@ -381,12 +415,14 @@ body::before {
   .nav-tab { padding: 0.42rem 0.7rem; font-size: 0.68rem; }
 }
 
+/* Live-status green rather than white: this dot is the one piece of chrome
+   that reports a state, which is exactly what the functional palette is for. */
 .nav-brand .dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--green);
-  box-shadow: 0 0 6px var(--green);
+  background: var(--c-strong);
+  box-shadow: 0 0 8px var(--c-strong);
   animation: pulse 2.4s ease-in-out infinite;
 }
 
@@ -945,9 +981,13 @@ header.hero {
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
-  background: rgba(8, 8, 8, 0.82);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
+  /* Deliberately thin. The cards do the legibility work now that they are
+     frosted, so the backdrop only has to knock the starfield back far
+     enough to read against — covering it would waste the canvas that the
+     pages are layered over in the first place. */
+  background: radial-gradient(120% 90% at 50% 0%, rgba(14, 16, 20, 0.62), rgba(5, 5, 7, 0.8));
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
   opacity: 0;
   transition: opacity 0.32s ease;
 }
@@ -1034,10 +1074,48 @@ header.hero {
   align-items: start;
 }
 
+/* Shared glass surface for every card on every page. The lit top edge is a
+   gradient hairline rather than a plain lighter border: a real pane catches
+   light strongest across its top and falls off at the corners, and a
+   uniform border reads as a box outline instead of as a surface. */
+.glass, .bento-card, .project-card {
+  position: relative;
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.glass::before, .bento-card::before, .project-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 10%;
+  right: 10%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--glass-edge), transparent);
+  pointer-events: none;
+}
+
+/* Specular bloom in the corner the light comes from. This is what stops a
+   translucent panel reading as "dark rectangle" — the eye needs a bright
+   spot and a falloff to accept a surface as glass. */
+.glass::after, .bento-card::after, .project-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(70% 55% at 8% -10%, rgba(255, 255, 255, 0.1), transparent 70%);
+  pointer-events: none;
+}
+
+/* Card content must out-stack the ::after sheen, or the sheen paints over
+   the text. Positioned children inside a card need this too. */
+.bento-card > *, .project-card > * { position: relative; z-index: 1; }
+
 .bento-card {
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: rgba(19, 19, 19, 0.72);
   padding: 1.4rem;
   height: 100%;
 }
@@ -1146,9 +1224,11 @@ header.hero {
    10/70 = 14.3%. Giving private its own 85.7% instead would leave the
    remaining 14.3% as bare track, since the two would overlap rather than
    abut. */
-.gauge-track { stroke: #2b2b2b; }
-.gauge-seg-private { stroke: #6f6f6f; }
-.gauge-seg-public  { stroke: var(--text); stroke-dasharray: 14.3 100; }
+/* Two hues so the split is readable at a glance without consulting the
+   legend — the point of the card is "most of this work is private". */
+.gauge-track { stroke: rgba(255, 255, 255, 0.07); }
+.gauge-seg-private { stroke: var(--c-strong); filter: drop-shadow(0 0 6px rgba(95, 227, 161, 0.35)); }
+.gauge-seg-public  { stroke: var(--c-mid); stroke-dasharray: 14.3 100; }
 
 .gauge-legend {
   display: flex;
@@ -1159,6 +1239,15 @@ header.hero {
   letter-spacing: 0.08em;
   color: var(--text-faint);
 }
+.gauge-legend span { display: flex; align-items: center; gap: 0.38rem; }
+.gauge-legend span::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--c-mid);
+}
+.gauge-legend span:last-child::before { background: var(--c-strong); }
 .gauge-legend strong { color: var(--text-dim); font-weight: 500; }
 
 .gauge-foot {
@@ -1192,21 +1281,72 @@ header.hero {
   padding-top: 0.9rem;
 }
 
-.matrix-col { list-style: none; }
-.matrix-col li {
+/* One hue lookup, applied to every element that needs it. Adding a band
+   means adding one selector here, not editing three rules. */
+[data-level="strong"] { --lvl: var(--c-strong); --lvl-dim: var(--c-strong-dim); }
+[data-level="mid"]    { --lvl: var(--c-mid);    --lvl-dim: var(--c-mid-dim); }
+[data-level="learn"]  { --lvl: var(--c-learn);  --lvl-dim: var(--c-learn-dim); }
+
+.matrix-key {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.8rem;
-  padding: 0.32rem 0;
+  gap: 1rem;
+  list-style: none;
+  padding: 0.7rem 0 0.2rem;
+}
+.matrix-key li {
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.matrix-key li::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--lvl);
+}
+
+.matrix-col { list-style: none; }
+
+/* name | bar | score — the bar gets the flexible column so every row's
+   score lands on the same right edge regardless of name length. */
+.matrix-col li {
+  display: grid;
+  grid-template-columns: auto minmax(28px, 1fr) auto;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.34rem 0;
   font-size: 0.82rem;
   color: var(--text-dim);
 }
+
+.mtr-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  position: relative;
+}
+.mtr-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--s) * 1%);
+  border-radius: inherit;
+  background: var(--lvl);
+  box-shadow: 0 0 10px -1px var(--lvl);
+}
+
 .matrix-col b {
   font-family: var(--font-mono);
   font-size: 0.7rem;
   font-weight: 500;
-  color: var(--text-faint);
+  color: var(--lvl);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1250,7 +1390,15 @@ header.hero {
 .platform-list li:last-child { border-bottom: 0; padding-bottom: 0; }
 .platform-row { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
 .platform-name { font-family: var(--font-display); font-weight: 500; font-size: 1rem; color: var(--text); }
-.platform-rank { font-size: 0.64rem; letter-spacing: 0.12em; color: var(--text-dim); }
+.platform-rank {
+  font-size: 0.6rem;
+  letter-spacing: 0.12em;
+  color: var(--c-strong);
+  background: var(--c-strong-dim);
+  border-radius: 999px;
+  padding: 0.2rem 0.55rem;
+  white-space: nowrap;
+}
 .platform-meta { font-size: 0.68rem; color: var(--text-faint); margin-top: 0.25rem; }
 .platform-link {
   display: inline-block;
@@ -1303,15 +1451,12 @@ header.hero {
 
 .project-card {
   display: block;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: rgba(19, 19, 19, 0.72);
   padding: 1.5rem 1.3rem 1.3rem;
   transition: border-color 0.25s ease, transform 0.25s ease, background 0.25s ease;
 }
 .project-card:hover {
-  border-color: var(--border-bright);
-  background: rgba(28, 28, 28, 0.82);
+  border-color: var(--glass-border-hover);
+  background: var(--glass-bg-hover);
   transform: translateY(-3px);
 }
 
@@ -1367,14 +1512,23 @@ header.hero {
   color: var(--text);
   word-break: break-word;
 }
+/* Category becomes a tinted chip keyed to the class of work, so the grid
+   can be scanned by kind without reading every label. */
 .proj-cat {
+  display: inline-block;
   font-family: var(--font-mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.1em;
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--text-faint);
-  margin-top: 0.3rem;
+  margin-top: 0.5rem;
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
 }
+.proj-cat[data-cat="sec"]  { color: var(--c-strong); border-color: var(--c-strong-dim); background: var(--c-strong-dim); }
+.proj-cat[data-cat="ai"]   { color: var(--c-ai);     border-color: var(--c-ai-dim);     background: var(--c-ai-dim); }
+.proj-cat[data-cat="tool"] { color: var(--c-mid);    border-color: var(--c-mid-dim);    background: var(--c-mid-dim); }
 
 @media (max-width: 1080px) { .project-grid { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 760px)  { .project-grid { grid-template-columns: repeat(2, 1fr); gap: 1.1rem; } }

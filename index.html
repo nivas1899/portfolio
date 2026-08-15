@@ -164,22 +164,33 @@
           <span>Skill <em>— self-assessed</em></span>
           <span class="matrix-head-tool">Tooling</span>
         </div>
+        <!-- The hues mean something, so they get a key rather than leaving
+             the reader to infer it. -->
+        <ul class="matrix-key">
+          <li data-level="strong">Daily</li>
+          <li data-level="mid">Solid</li>
+          <li data-level="learn">Learning</li>
+        </ul>
+        <!-- data-level sets the hue and --s drives the bar width, so the
+             number, the bar and the colour can never disagree — they are
+             three readings of one value. Bands: 80+ strong, 65-79 mid,
+             under 65 still learning. -->
         <div class="matrix-body">
           <ul class="matrix-col">
-            <li><span>Access Control / IDOR</span><b>85</b></li>
-            <li><span>OWASP Top 10</span><b>84</b></li>
-            <li><span>Burp Suite Workflow</span><b>83</b></li>
-            <li><span>Web &amp; API Pentesting</span><b>82</b></li>
-            <li><span>Recon &amp; Enumeration</span><b>80</b></li>
-            <li><span>Report Writing</span><b>80</b></li>
+            <li data-level="strong" style="--s:85"><span>Access Control / IDOR</span><i class="mtr-bar"></i><b>85</b></li>
+            <li data-level="strong" style="--s:84"><span>OWASP Top 10</span><i class="mtr-bar"></i><b>84</b></li>
+            <li data-level="strong" style="--s:83"><span>Burp Suite Workflow</span><i class="mtr-bar"></i><b>83</b></li>
+            <li data-level="strong" style="--s:82"><span>Web &amp; API Pentesting</span><i class="mtr-bar"></i><b>82</b></li>
+            <li data-level="strong" style="--s:80"><span>Recon &amp; Enumeration</span><i class="mtr-bar"></i><b>80</b></li>
+            <li data-level="strong" style="--s:80"><span>Report Writing</span><i class="mtr-bar"></i><b>80</b></li>
           </ul>
           <ul class="matrix-col">
-            <li><span>Business Logic Flaws</span><b>78</b></li>
-            <li><span>Linux &amp; CLI</span><b>76</b></li>
-            <li><span>Networking</span><b>74</b></li>
-            <li><span>Python Scripting</span><b>72</b></li>
-            <li><span>Cloud Security</span><b>58</b></li>
-            <li><span>Red Teaming</span><b>55</b></li>
+            <li data-level="mid" style="--s:78"><span>Business Logic Flaws</span><i class="mtr-bar"></i><b>78</b></li>
+            <li data-level="mid" style="--s:76"><span>Linux &amp; CLI</span><i class="mtr-bar"></i><b>76</b></li>
+            <li data-level="mid" style="--s:74"><span>Networking</span><i class="mtr-bar"></i><b>74</b></li>
+            <li data-level="mid" style="--s:72"><span>Python Scripting</span><i class="mtr-bar"></i><b>72</b></li>
+            <li data-level="learn" style="--s:58"><span>Cloud Security</span><i class="mtr-bar"></i><b>58</b></li>
+            <li data-level="learn" style="--s:55"><span>Red Teaming</span><i class="mtr-bar"></i><b>55</b></li>
           </ul>
           <ul class="matrix-tools">
             <li>Burp Suite</li><li>Nmap</li><li>Nuclei</li><li>SQLMap</li>
@@ -267,7 +278,7 @@
           </span>
         </div>
         <h3 class="proj-name">Bugspace Pro</h3>
-        <p class="proj-cat">Security Platform</p>
+        <p class="proj-cat" data-cat="sec">Security Platform</p>
       </a>
 
       <a class="project-card" href="https://github.com/nivas1899" target="_blank" rel="noopener">
@@ -278,7 +289,7 @@
           </span>
         </div>
         <h3 class="proj-name">hackcaps_framework</h3>
-        <p class="proj-cat">Bug Bounty Tooling</p>
+        <p class="proj-cat" data-cat="sec">Bug Bounty Tooling</p>
       </a>
 
       <a class="project-card" href="https://github.com/nivas1899" target="_blank" rel="noopener">
@@ -289,7 +300,7 @@
           </span>
         </div>
         <h3 class="proj-name">CitySnap</h3>
-        <p class="proj-cat">AI / Civic Tech</p>
+        <p class="proj-cat" data-cat="ai">AI / Civic Tech</p>
       </a>
 
       <a class="project-card" href="https://github.com/nivas1899" target="_blank" rel="noopener">
@@ -300,7 +311,7 @@
           </span>
         </div>
         <h3 class="proj-name">stacksecure-ai</h3>
-        <p class="proj-cat">AI / Security</p>
+        <p class="proj-cat" data-cat="ai">AI / Security</p>
       </a>
 
       <a class="project-card" href="https://github.com/nivas1899" target="_blank" rel="noopener">
@@ -311,7 +322,7 @@
           </span>
         </div>
         <h3 class="proj-name">vicodathon</h3>
-        <p class="proj-cat">AI / Hiring</p>
+        <p class="proj-cat" data-cat="ai">AI / Hiring</p>
       </a>
 
       <a class="project-card" href="https://github.com/nivas1899" target="_blank" rel="noopener">
@@ -322,7 +333,7 @@
           </span>
         </div>
         <h3 class="proj-name">trueloop</h3>
-        <p class="proj-cat">Developer Tools</p>
+        <p class="proj-cat" data-cat="tool">Developer Tools</p>
       </a>
 
       <a class="project-card" href="https://github.com/nivas1899" target="_blank" rel="noopener">
@@ -333,7 +344,7 @@
           </span>
         </div>
         <h3 class="proj-name">image_enchancer</h3>
-        <p class="proj-cat">Tools</p>
+        <p class="proj-cat" data-cat="tool">Tools</p>
       </a>
 
       <a class="project-card" href="https://github.com/nivas1899" target="_blank" rel="noopener">
@@ -344,7 +355,7 @@
           </span>
         </div>
         <h3 class="proj-name">WordMerger</h3>
-        <p class="proj-cat">Tools</p>
+        <p class="proj-cat" data-cat="tool">Tools</p>
       </a>
 
       <a class="project-card" href="https://github.com/nivas1899" target="_blank" rel="noopener">
@@ -355,7 +366,7 @@
           </span>
         </div>
         <h3 class="proj-name">typing_test_tool</h3>
-        <p class="proj-cat">Tools / Python</p>
+        <p class="proj-cat" data-cat="tool">Tools / Python</p>
       </a>
 
       <a class="project-card" href="https://github.com/nivas1899" target="_blank" rel="noopener">
@@ -366,7 +377,7 @@
           </span>
         </div>
         <h3 class="proj-name">RESUME-helper-chatbot</h3>
-        <p class="proj-cat">AI / Tools</p>
+        <p class="proj-cat" data-cat="ai">AI / Tools</p>
       </a>
 
     </div>
