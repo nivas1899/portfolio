@@ -348,6 +348,288 @@ function initScene() {
 }
 
 /* =============================================================
+   3b. RIPPLE — mouse-driven water displacement
+
+   The scene renders into a target instead of straight to screen; a
+   fullscreen pass then samples it with the UVs bent by a height field,
+   and that field is a real wave simulation the pointer drops energy into.
+
+   Done as a wave sim rather than as N expanding-circle sprites because
+   the waves have to interfere with each other and reflect off the edges —
+   drawing rings gives you rings, which reads as decoration rather than
+   as a surface.
+   ============================================================= */
+
+/* Fixed sim resolution, deliberately independent of the viewport: the wave
+   equation's propagation speed is one texel per step, so a field that
+   resized with the window would change how fast ripples travel — and would
+   need reseeding on every resize. */
+const SIM_SIZE = 256;
+const RIPPLE_DAMPING = 0.978;
+
+/* The sim advances on a FIXED timestep, decoupled from the display refresh.
+   Both the damping and the wave speed (one texel per step) are per-step
+   quantities, so running one step per rendered frame would make ripples die
+   2.4x faster and travel 2.4x quicker on a 144Hz monitor than on a 60Hz one.
+   Steps are capped so a backgrounded tab doesn't return and burn a hundred
+   catch-up passes in one frame. */
+const SIM_HZ = 60;
+const SIM_STEP_MS = 1000 / SIM_HZ;
+const SIM_MAX_STEPS = 3;
+let simAccum = 0;
+let simLast = performance.now();
+
+let sceneRT, simA, simB, quadCam, simMesh, compositeMesh, simMat, compMat;
+let rippleReady = false;
+
+/* Pointer in 0..1 sim space, plus the previous sample. The drop is stamped
+   along the SEGMENT between the two, so a fast flick leaves a continuous
+   wake instead of a dotted line of separate splashes. */
+const ptr = { x: 0.5, y: 0.5, px: 0.5, py: 0.5, strength: 0, active: false };
+
+const SIM_VERT = `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}`;
+
+/* r = height now, g = height one step ago. Packing both into one texture
+   keeps the ping-pong to two targets instead of three. */
+const SIM_FRAG = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uField;
+uniform vec2 uTexel;
+uniform vec2 uPointer;
+uniform vec2 uPointerPrev;
+uniform float uStrength;
+uniform float uDamping;
+uniform float uAspect;
+
+/* Distance to the pointer's travel segment, measured in aspect-corrected
+   space so the wake is round on a wide viewport instead of an ellipse. */
+float segDist(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = (p - a) * vec2(uAspect, 1.0);
+  vec2 ba = (b - a) * vec2(uAspect, 1.0);
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+
+void main() {
+  vec2 data = texture2D(uField, vUv).rg;
+  float curr = data.r;
+  float prev = data.g;
+
+  float l = texture2D(uField, vUv - vec2(uTexel.x, 0.0)).r;
+  float r = texture2D(uField, vUv + vec2(uTexel.x, 0.0)).r;
+  float u = texture2D(uField, vUv - vec2(0.0, uTexel.y)).r;
+  float d = texture2D(uField, vUv + vec2(0.0, uTexel.y)).r;
+
+  /* Discrete wave equation. The neighbour mean minus the previous value is
+     what carries a disturbance outward and lets two wakes cancel where they
+     meet; damping is what stops the field ringing forever. */
+  float next = ((l + r + u + d) * 0.5 - prev) * uDamping;
+
+  float dist = segDist(vUv, uPointerPrev, uPointer);
+  next += uStrength * smoothstep(0.055, 0.0, dist);
+
+  /* Clamp the rim to zero so waves reflect off the viewport edge instead of
+     wrapping through the texture's clamped border and pooling in a corner. */
+  vec2 edge = step(uTexel * 1.5, vUv) * step(uTexel * 1.5, 1.0 - vUv);
+  next *= edge.x * edge.y;
+
+  gl_FragColor = vec4(next, curr, 0.0, 1.0);
+}`;
+
+/* Refraction plus a cheap specular term. Height alone is invisible on a
+   near-black page — it is the SLOPE that bends the starfield and catches a
+   highlight, which is what actually reads as water. */
+const COMP_FRAG = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uScene;
+uniform sampler2D uField;
+uniform vec2 uTexel;
+uniform float uRefract;
+
+void main() {
+  float l = texture2D(uField, vUv - vec2(uTexel.x, 0.0)).r;
+  float r = texture2D(uField, vUv + vec2(uTexel.x, 0.0)).r;
+  float u = texture2D(uField, vUv - vec2(0.0, uTexel.y)).r;
+  float d = texture2D(uField, vUv + vec2(0.0, uTexel.y)).r;
+
+  vec2 slope = vec2(r - l, d - u);
+  vec4 col = texture2D(uScene, vUv + slope * uRefract);
+
+  /* Lifting rather than tinting: the page is monochrome, so the crest is
+     drawn as extra luminance on whatever is already there. Kept low and
+     tightly focused — a broad highlight on a black page reads as grey
+     smearing over the type rather than as a wet surface. */
+  float spec = clamp(dot(normalize(vec3(slope * 26.0, 1.0)), normalize(vec3(0.45, -0.6, 0.72))), 0.0, 1.0);
+  spec = pow(spec, 16.0) * 0.16;
+
+  gl_FragColor = vec4(col.rgb + spec, max(col.a, spec));
+}`;
+
+function initRipple() {
+  if (!renderer || prefersReduced) return false;
+
+  /* HalfFloat carries the signed, sub-unit values a wave field needs;
+     a byte target clips every trough to zero and the sim dies flat. */
+  const type = renderer.capabilities.isWebGL2 || renderer.extensions.get('OES_texture_half_float')
+    ? THREE.HalfFloatType
+    : null;
+  if (!type) return false;
+
+  const rtOpts = {
+    type,
+    format: THREE.RGBAFormat,
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    wrapS: THREE.ClampToEdgeWrapping,
+    wrapT: THREE.ClampToEdgeWrapping,
+    depthBuffer: false,
+    stencilBuffer: false,
+  };
+  simA = new THREE.WebGLRenderTarget(SIM_SIZE, SIM_SIZE, rtOpts);
+  simB = new THREE.WebGLRenderTarget(SIM_SIZE, SIM_SIZE, rtOpts);
+
+  const dpr = renderer.getPixelRatio();
+  sceneRT = new THREE.WebGLRenderTarget(
+    Math.ceil(window.innerWidth * dpr),
+    Math.ceil(window.innerHeight * dpr),
+    { format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, stencilBuffer: false }
+  );
+  /* The scene has real depth — without this the starfield renders unsorted
+     into the target and near stars vanish behind far ones. */
+  sceneRT.depthBuffer = true;
+
+  quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const quad = new THREE.PlaneGeometry(2, 2);
+
+  simMat = new THREE.ShaderMaterial({
+    vertexShader: SIM_VERT,
+    fragmentShader: SIM_FRAG,
+    depthTest: false,
+    depthWrite: false,
+    uniforms: {
+      uField: { value: null },
+      uTexel: { value: new THREE.Vector2(1 / SIM_SIZE, 1 / SIM_SIZE) },
+      uPointer: { value: new THREE.Vector2(0.5, 0.5) },
+      uPointerPrev: { value: new THREE.Vector2(0.5, 0.5) },
+      uStrength: { value: 0 },
+      uDamping: { value: RIPPLE_DAMPING },
+      uAspect: { value: window.innerWidth / window.innerHeight },
+    },
+  });
+
+  compMat = new THREE.ShaderMaterial({
+    vertexShader: SIM_VERT,
+    fragmentShader: COMP_FRAG,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    uniforms: {
+      uScene: { value: sceneRT.texture },
+      uField: { value: null },
+      uTexel: { value: new THREE.Vector2(1 / SIM_SIZE, 1 / SIM_SIZE) },
+      /* The single legibility knob, picked by sweeping it against the
+         headline rather than by feel. The name is the reason the page
+         exists, so displacement stays in "seen through glass" territory:
+         0.12 reads unmistakably as water with NIVAS and the role line
+         both fully readable, 0.18 already bends letterforms and starts
+         breaking up "RESEARCHER", and 0.42 mangles the name outright.
+         Raise it only against a screenshot of the type. */
+      uRefract: { value: 0.12 },
+    },
+  });
+
+  /* Each pass gets its own scene: swapping one mesh's material between
+     passes forces a shader recompile check every frame. */
+  simMesh = new THREE.Scene().add(new THREE.Mesh(quad, simMat));
+  compositeMesh = new THREE.Scene().add(new THREE.Mesh(quad, compMat));
+
+  const clear = renderer.getClearColor(new THREE.Color()).clone();
+  const clearA = renderer.getClearAlpha();
+  renderer.setClearColor(0x000000, 0);
+  [simA, simB].forEach((t) => { renderer.setRenderTarget(t); renderer.clear(); });
+  renderer.setRenderTarget(null);
+  renderer.setClearColor(clear, clearA);
+
+  rippleReady = true;
+  return true;
+}
+
+/* Pointer is tracked on the window, not the canvas: the canvas sits at
+   z-index -1 under every overlay, so it never receives the events itself. */
+window.addEventListener('pointermove', (e) => {
+  ptr.x = e.clientX / window.innerWidth;
+  ptr.y = e.clientY / window.innerHeight;
+  if (!ptr.active) { ptr.px = ptr.x; ptr.py = ptr.y; ptr.active = true; }
+  /* Energy scales with travel, so a slow drag glides and a fast flick
+     actually throws a wake — a fixed amount makes every gesture identical. */
+  const dx = (ptr.x - ptr.px) * (window.innerWidth / window.innerHeight);
+  const dy = ptr.y - ptr.py;
+  ptr.strength = Math.min(0.028 + Math.hypot(dx, dy) * 0.8, 0.12);
+}, { passive: true });
+
+window.addEventListener('pointerleave', () => { ptr.active = false; ptr.strength = 0; });
+
+function simPass(strength) {
+  simMat.uniforms.uField.value = simA.texture;
+  simMat.uniforms.uPointer.value.set(ptr.x, ptr.y);
+  simMat.uniforms.uPointerPrev.value.set(ptr.px, ptr.py);
+  simMat.uniforms.uStrength.value = strength;
+
+  renderer.setRenderTarget(simB);
+  renderer.render(simMesh, quadCam);
+  renderer.setRenderTarget(null);
+
+  const t = simA; simA = simB; simB = t;
+}
+
+function stepRipple() {
+  const now = performance.now();
+  /* Clamped before it is banked, so time spent in a background tab is
+     discarded rather than queued up as catch-up work. */
+  simAccum += Math.min(now - simLast, 250);
+  simLast = now;
+
+  let steps = Math.floor(simAccum / SIM_STEP_MS);
+  if (steps <= 0) return;
+  if (steps > SIM_MAX_STEPS) { steps = SIM_MAX_STEPS; simAccum = 0; }
+  else simAccum -= steps * SIM_STEP_MS;
+
+  for (let i = 0; i < steps; i++) {
+    /* The wake is stamped on the first sub-step only. The segment spans the
+       pointer's whole travel since the last step that consumed it, so the
+       stroke stays continuous however the steps fall against the frames. */
+    simPass(i === 0 && ptr.active ? ptr.strength : 0);
+    if (i > 0) continue;
+    ptr.px = ptr.x;
+    ptr.py = ptr.y;
+    /* Decay rather than zero: holding the pointer still would otherwise
+       keep pumping the same spot forever. */
+    ptr.strength *= 0.72;
+  }
+}
+
+function renderFrame() {
+  if (!rippleReady) {
+    renderer.render(scene, camera);
+    return;
+  }
+  stepRipple();
+  renderer.setRenderTarget(sceneRT);
+  renderer.clear();
+  renderer.render(scene, camera);
+  renderer.setRenderTarget(null);
+  compMat.uniforms.uField.value = simA.texture;
+  renderer.render(compositeMesh, quadCam);
+}
+
+/* =============================================================
    4. TYPE
 
    Fills and outlines both come from the same font.generateShapes()
@@ -743,6 +1025,8 @@ function buildType(font) {
 }
 
 const sceneReady = initScene();
+
+if (sceneReady) initRipple();
 
 if (sceneReady) {
   new THREE.FontLoader().load(
@@ -1166,7 +1450,7 @@ function update(p) {
       });
     }
 
-    renderer.render(scene, camera);
+    renderFrame();
   }
 
   let activeLabel = SEQUENCE[0].label;
@@ -1231,6 +1515,14 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
+  if (rippleReady) {
+    /* Only the scene target follows the viewport. The sim field is
+       deliberately fixed-size (see SIM_SIZE) — resizing it would rescale
+       wave speed and discard the field mid-flight. */
+    const dpr = renderer.getPixelRatio();
+    sceneRT.setSize(Math.ceil(window.innerWidth * dpr), Math.ceil(window.innerHeight * dpr));
+    simMat.uniforms.uAspect.value = window.innerWidth / window.innerHeight;
+  }
   syncLineResolution();
   lockups.forEach(fitLockup);
   rings.forEach(fitRing);
