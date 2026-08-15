@@ -994,13 +994,47 @@ header.hero {
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
-  /* Deliberately thin. The cards do the legibility work now that they are
-     frosted, so the backdrop only has to knock the starfield back far
-     enough to read against — covering it would waste the canvas that the
-     pages are layered over in the first place. */
-  background: radial-gradient(120% 90% at 50% 0%, rgba(14, 16, 20, 0.62), rgba(5, 5, 7, 0.8));
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
+  /* OPAQUE, deliberately. A translucent backdrop let the flight's fixed beat
+     overlays ghost through — "Where to find me." floated behind the
+     dashboard. The beats are now faded out in JS as well, but the page
+     owning its own solid ground is what makes that structurally impossible
+     rather than merely handled.
+
+     Every token below is re-declared for light. Scoping the overrides to
+     .page is what keeps the flight dark while the pages are white, with no
+     second stylesheet and no duplicated component rules. */
+  --text: #14171c;
+  --text-dim: #4c545e;
+  --text-faint: #7b848f;
+  --border: rgba(16, 20, 28, 0.1);
+  --border-bright: rgba(16, 20, 28, 0.35);
+
+  --glass-bg: linear-gradient(157deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.78) 45%, rgba(246, 247, 250, 0.72) 100%);
+  --glass-bg-hover: linear-gradient(157deg, rgba(255, 255, 255, 1) 0%, rgba(255, 255, 255, 0.9) 45%, rgba(250, 251, 253, 0.85) 100%);
+  --glass-border: rgba(16, 20, 28, 0.09);
+  --glass-border-hover: rgba(16, 20, 28, 0.2);
+  --glass-edge: rgba(255, 255, 255, 0.95);
+  --glass-shadow: 0 12px 32px rgba(16, 22, 34, 0.09), 0 2px 6px rgba(16, 22, 34, 0.05);
+  --glass-blur: blur(18px) saturate(160%);
+
+  /* Darkened for contrast. The dark theme's hues are tuned to glow against
+     black and fail WCAG as text on white — same meanings, different values. */
+  --c-strong: #0b7a45;
+  --c-mid:    #0d6ea8;
+  --c-learn:  #96590a;
+  --c-ai:     #5a3ec8;
+  --c-strong-dim: rgba(11, 122, 69, 0.1);
+  --c-mid-dim:    rgba(13, 110, 168, 0.1);
+  --c-learn-dim:  rgba(150, 89, 10, 0.1);
+  --c-ai-dim:     rgba(90, 62, 200, 0.1);
+
+  color: var(--text);
+  /* Dot grid, as on the reference's light mode. The starfield is what gave
+     the dark pages their texture; an untextured white field would read as
+     unfinished, so the grid takes over that job. */
+  background-color: #f2f4f7;
+  background-image: radial-gradient(rgba(16, 22, 34, 0.075) 1px, transparent 1px);
+  background-size: 22px 22px;
   opacity: 0;
   transition: opacity 0.32s ease;
 }
@@ -1042,6 +1076,45 @@ header.hero {
 
 .page-foot a { color: var(--text-dim); border-bottom: 1px solid var(--border); }
 .page-foot a:hover { color: var(--text); }
+
+/* ---------- pieces that were hardcoded dark ----------
+   These could not use tokens (photo wells, SVG strokes, bar tracks), so
+   they get explicit light values rather than inheriting a dark one. */
+.page .bio-photo { background: linear-gradient(160deg, #e7eaef, #d3d8e0); }
+.page .bio-monogram { color: #b3bac4; }
+.page .mtr-bar { background: rgba(16, 22, 34, 0.09); }
+.page .gauge-track { stroke: rgba(16, 22, 34, 0.09); }
+.page .proj-sheet { background: #f7f8fa; border-color: rgba(16, 22, 34, 0.1); }
+.page .proj-face { background: #fff; border-color: rgba(16, 22, 34, 0.16); }
+.page .proj-face svg { stroke: var(--text-dim); }
+.page .project-card:hover .proj-face svg { stroke: var(--text); }
+.page .matrix-tools { border-left-color: var(--border); }
+
+/* ---------- the rail, while it sits over a light page ----------
+   The pills' dark-theme fill is translucent white, which vanishes against
+   a white page — so the whole rail inverts to a light glass with dark type
+   for the duration. The landing view is untouched. */
+body.light-view .pill {
+  background: linear-gradient(157deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.8));
+  border-color: rgba(16, 20, 28, 0.1);
+  box-shadow: 0 8px 24px rgba(16, 22, 34, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+body.light-view .nav-brand,
+body.light-view .nav-readout,
+body.light-view .nav-icon-btn { color: #4c545e; }
+body.light-view .nav-brand-stamp { color: #8b939d; border-left-color: rgba(16, 20, 28, 0.12); }
+body.light-view .nav-readout-unit { color: #8b939d; }
+body.light-view .nav-tab { color: #6b737d; }
+body.light-view .nav-tab:hover { color: #14171c; }
+body.light-view .nav-tab.is-pending,
+body.light-view .nav-tab.is-pending:hover { color: #aab1ba; }
+/* The travelling glide is white on dark; on light it has to invert too or
+   the active tab becomes white type on a white pill. */
+body.light-view .nav-tab-glide { background: #14171c; }
+body.light-view .nav-tab.is-active { color: #fff; }
+body.light-view .nav-icon-btn:hover,
+body.light-view .nav-avatar:hover { color: #14171c; border-color: rgba(16, 20, 28, 0.3); }
+body.light-view .nav-icon-btn.is-on { color: #14171c; }
 
 /* ---------- shared card chrome ---------- */
 .bento-label {

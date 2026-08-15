@@ -1221,6 +1221,7 @@ function setActiveTab(tab, animate) {
    flight's type is absent while a page is open. Declared alongside the
    router because the router's state is what drives it. */
 let typeFade = 1;
+let lastFadeT = performance.now();
 let currentView = 'landing';
 const landingChrome = [
   document.querySelector('.hud-bottom'),
@@ -1251,6 +1252,12 @@ function setView(view) {
       if (currentView === next.view) next.node.classList.add('is-open');
     }));
   }
+
+  /* The rail lives outside the pages and keeps rendering over them, and its
+     glass is a translucent WHITE fill — invisible against a white page. The
+     class lets the rail restyle itself without each page having to know the
+     rail exists. */
+  document.body.classList.toggle('light-view', view !== 'landing');
 
   const onLanding = view === 'landing';
   landingChrome.forEach((el) => {
@@ -1594,6 +1601,26 @@ function updateProfileBeat(localT) {
    value — needed to inspect a frame, and to render correctly on the first
    paint before any scroll input has arrived. */
 function update(p) {
+  /* Fades out EVERYTHING belonging to the flight — 3D headlines and the
+     HTML beat overlays alike — while a tab page is open. Computed here
+     rather than inside the sceneReady block because the beat overlays are
+     plain DOM and must be gated even if WebGL never initialised. The beats
+     were the "Where to find me." ghost showing through the dashboard: they
+     are fixed overlays whose opacity is driven by scroll progress, so
+     whatever the flight was last parked on kept rendering underneath. */
+  /* Time-based, not per-frame. A fixed per-frame lerp makes the fade's
+     duration a function of the display's refresh rate — the same mistake
+     the ripple damping had — and on a slow frame rate the overlays sat at a
+     few percent opacity long after the page had opened. The tail is snapped
+     because an exponential only ever approaches its target, and a fraction
+     of a percent is invisible but still composited every frame. */
+  const fadeNow = performance.now();
+  const fadeDt = Math.min(fadeNow - lastFadeT, 250) / 1000;
+  lastFadeT = fadeNow;
+  const fadeTarget = pageIsOpen() ? 0 : 1;
+  typeFade += (fadeTarget - typeFade) * (1 - Math.exp(-fadeDt / 0.13));
+  if (Math.abs(fadeTarget - typeFade) < 0.004) typeFade = fadeTarget;
+
   if (sceneReady) {
     const camZ = cameraZ(p);
     camera.position.z = camZ;
@@ -1606,14 +1633,6 @@ function update(p) {
     }
     starField.rotation.y = p * 0.3;
     rings.forEach((r) => layoutRing(r, p * r.spin));
-
-    /* The 3D headlines are bright white and read straight through a tab
-       page's translucent backdrop, which made the dashboard look like it
-       was printed over the word NIVAS. Faded out rather than cut so the
-       transition between views stays continuous, and eased here rather
-       than by darkening the backdrop, which would also have blotted out
-       the starfield the pages deliberately keep. */
-    typeFade += ((pageIsOpen() ? 0 : 1) - typeFade) * 0.12;
 
     if (typeReady) {
       TEXT_PHASES.forEach((ph) => {
@@ -1639,7 +1658,7 @@ function update(p) {
        both sufficient and correct at the boundary. */
     if (p >= ph.p0) activeLabel = ph.label;
     if (ph.kind !== 'html' || !ph.node) return;
-    const op = zoneOpacity(p, ph.htmlWin);
+    const op = zoneOpacity(p, ph.htmlWin) * typeFade;
     ph.node.style.opacity = op;
     ph.node.style.pointerEvents = op > 0.5 ? 'auto' : 'none';
   });
