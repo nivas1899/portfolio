@@ -994,43 +994,27 @@ header.hero {
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
-  /* White dotted field with DARK cards floating on it — the reference's 3D
-     mode, not its light mode. Only what sits directly on the field goes
-     dark-on-white; the cards re-establish a dark surface below, so the
-     glowing accent hues and the light card type all keep working unchanged.
-
-     Opaque, deliberately. A translucent backdrop let the flight's fixed
-     beat overlays ghost through — "Where to find me." floated behind the
-     dashboard. The beats are faded in JS too, but the page owning solid
-     ground is what makes that structurally impossible rather than merely
-     handled. */
-  --text: #14171c;
-  --text-dim: #4a515b;
-  --text-faint: #79818c;
-
-  color: var(--text);
-  background-color: #f6f7f9;
-  background-image: radial-gradient(rgba(16, 22, 34, 0.13) 1.15px, transparent 1.15px);
+  /* Black field with white dots — the same ground the flight sits on, so
+     the pages read as part of the site rather than as a separate light app.
+     The dot grid takes over the texture job the starfield does on the
+     flight. Opaque, deliberately: a translucent backdrop let the flight's
+     fixed beat overlays ghost through ("Where to find me." floated behind
+     the dashboard). The beats are faded in JS too, but the page owning
+     solid ground is what makes that structurally impossible. */
+  background-color: #08090b;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.17) 1.15px, transparent 1.15px);
   background-size: 20px 20px;
   opacity: 0;
   transition: opacity 0.32s ease;
 }
 
-/* Cards restore the dark surface. Re-declaring the tokens here rather than
-   overriding each component is what lets one set of card rules serve both
-   the dark flight and the white pages. */
+/* Cards sit slightly ABOVE the dotted ground rather than letting it show
+   through: dots crawling behind a translucent card fight the type. Every
+   other token stays inherited from :root, so these are the same dark cards
+   the rest of the site uses. */
 .page .bento-card,
 .page .project-card {
-  --text: #f7f7f7;
-  --text-dim: #bcbcbc;
-  --text-faint: #808080;
-  --border: #3a3a3a;
-  --border-bright: #f5f5f5;
-  /* Softer and warmer-neutral than the on-black shadow: a dark card needs
-     to sit on white without stamping a hard black halo around itself. */
-  --glass-shadow: 0 14px 38px rgba(16, 22, 34, 0.16), 0 2px 8px rgba(16, 22, 34, 0.08);
   background-color: #101216;
-  color: var(--text);
 }
 
 .page.is-open { opacity: 1; }
@@ -1072,15 +1056,12 @@ header.hero {
 .page-foot a:hover { color: var(--text); }
 
 
-/* ---------- the rail, while it sits over a white page ----------
-   The pills' fill is a translucent WHITE gradient, which disappears
-   entirely against a white field. Over a page they go solid dark instead —
-   which is also what the reference does — so every piece of type inside
-   them keeps working with no further overrides. Landing is untouched. */
+/* Over a page the rail sits on an opaque ground instead of the starfield,
+   so its glass has nothing to refract and reads as washed out. A touch more
+   fill and a stronger drop give it back its separation. */
 body.light-view .pill {
-  background: linear-gradient(157deg, rgba(26, 29, 35, 0.96), rgba(14, 16, 20, 0.94));
-  border-color: rgba(255, 255, 255, 0.1);
-  box-shadow: 0 10px 26px rgba(16, 22, 34, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: linear-gradient(157deg, rgba(30, 33, 39, 0.94), rgba(16, 18, 22, 0.92));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 /* ---------- explore-more, closing the flight ---------- */
@@ -1228,6 +1209,47 @@ body.light-view .pill {
 .bento-card {
   padding: 1.4rem;
   height: 100%;
+}
+
+/* ---------- cursor tilt ----------
+   Perspective lives on the GRID, not on each card. Declared per-card it
+   resolves against that card's own centre, so every card tilts about its
+   own vanishing point and the row stops reading as one surface — the
+   whole illusion is that they share a scene.
+
+   --rx/--ry/--lx/--ly are written by JS from the pointer's position within
+   the card, so the transform itself stays declarative and there is no
+   per-frame style string being built in script. */
+.bento, .project-grid { perspective: 1100px; }
+
+.bento-card, .project-card {
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateZ(var(--tz, 0px));
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.25s ease, background 0.25s ease, box-shadow 0.4s ease;
+}
+
+/* While the pointer is inside, the card must track it immediately — a
+   400ms ease on every mousemove turns the tilt into rubber. The slow
+   transition is kept for the settle back to flat on exit. */
+.bento-card.is-tilting, .project-card.is-tilting {
+  transition: border-color 0.25s ease, background 0.25s ease;
+}
+
+/* The specular sheen becomes the light catching the tilted pane, tracking
+   the cursor instead of sitting in a fixed corner. */
+.bento-card.is-tilting::after, .project-card.is-tilting::after {
+  background: radial-gradient(60% 50% at var(--lx, 50%) var(--ly, 50%), rgba(255, 255, 255, 0.13), transparent 72%);
+}
+
+.bento-card.is-tilting, .project-card.is-tilting {
+  border-color: var(--glass-border-hover);
+  box-shadow: 0 28px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bento-card, .project-card { transform: none !important; }
 }
 
 .card-bio     { grid-column: span 3; display: flex; flex-direction: column; gap: 1.1rem; }
@@ -1564,10 +1586,12 @@ body.light-view .pill {
   padding: 1.5rem 1.3rem 1.3rem;
   transition: border-color 0.25s ease, transform 0.25s ease, background 0.25s ease;
 }
+/* No translateY here — the tilt owns `transform`, and a hover rule setting
+   it would override the rotation the pointer is driving. Lift is done with
+   translateZ inside the tilt transform instead. */
 .project-card:hover {
   border-color: var(--glass-border-hover);
   background: var(--glass-bg-hover);
-  transform: translateY(-3px);
 }
 
 /* The fanned stack from the reference, built from three empty spans instead

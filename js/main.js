@@ -330,19 +330,35 @@ const REPEL_MIN_FAC = 0.35;
 
 let repelUniforms = null;
 
-function attachRepel(material) {
+/* Per-star size is applied ALWAYS; the pointer repulsion only when motion
+   is allowed. They were one patch, which meant reduced-motion users lost
+   the size variation too and got a field of identical grains. */
+function attachStarShader(material, withRepel) {
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uRepelPointer = { value: new THREE.Vector2(0, 0) };
-    shader.uniforms.uRepelAmount = { value: 0 };
-    shader.uniforms.uRepelAspect = { value: window.innerWidth / window.innerHeight };
+    let head = 'attribute float aScale;\n';
 
+    if (withRepel) {
+      shader.uniforms.uRepelPointer = { value: new THREE.Vector2(0, 0) };
+      shader.uniforms.uRepelAmount = { value: 0 };
+      shader.uniforms.uRepelAspect = { value: window.innerWidth / window.innerHeight };
+      head += `uniform vec2 uRepelPointer;
+               uniform float uRepelAmount;
+               uniform float uRepelAspect;\n`;
+    }
+
+    shader.vertexShader = shader.vertexShader.replace('void main() {', head + 'void main() {');
+
+    /* PointsMaterial's `size` is a single uniform, so every star was the
+       same square; multiplying by a per-vertex attribute is what gives the
+       field fine grain with occasional brighter balls. Replaces the base
+       assignment, so the size-attenuation multiply that follows still
+       applies distance scaling on top. */
     shader.vertexShader = shader.vertexShader.replace(
-      'void main() {',
-      `uniform vec2 uRepelPointer;
-       uniform float uRepelAmount;
-       uniform float uRepelAspect;
-       void main() {`
+      'gl_PointSize = size;',
+      'gl_PointSize = size * aScale;'
     );
+
+    if (!withRepel) { repelUniforms = null; return; }
 
     /* project_vertex is where the stock shader lands gl_Position, so the
        clip-space value we need already exists — append rather than rebuild. */
@@ -414,17 +430,51 @@ function initScene() {
      4600 units — at 4200 stars only ~680 were ever visible at once, each one
      or two pixels, which is far too sparse for the pointer to visibly part.
      This is a deliberate density increase, not just a repel tuning knob. */
-  const starCount = 16000;
+  const starCount = 26000;
   const positions = new Float32Array(starCount * 3);
+  const scales = new Float32Array(starCount);
   for (let i = 0; i < starCount; i++) {
     positions[i * 3] = (Math.random() - 0.5) * 3400;
     positions[i * 3 + 1] = (Math.random() - 0.5) * 2400;
     positions[i * 3 + 2] = -Math.random() * FIELD_DEPTH;
+    /* Long tail, not a uniform spread: cubing a 0..1 roll keeps most stars
+       as fine grain and lets a small minority come through as the larger
+       bright balls that give the field its depth. A flat distribution just
+       makes every star medium-sized, which reads as noise. */
+    const roll = Math.random();
+    scales[i] = 0.55 + Math.pow(roll, 3) * 4.2;
   }
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.9, sizeAttenuation: true, transparent: true, opacity: 0.85 });
-  if (!prefersReduced) attachRepel(starMat);
+  starGeo.setAttribute('aScale', new THREE.BufferAttribute(scales, 1));
+
+  /* Round sprite rather than the default square. Points render as quads, so
+     an untextured star is a 2px square — fine when it is one pixel, visibly
+     wrong once the larger ones are several across. The soft edge also stops
+     the big ones looking like flat tiles. */
+  const starCanvas = document.createElement('canvas');
+  starCanvas.width = starCanvas.height = 64;
+  const sctx = starCanvas.getContext('2d');
+  const sgrad = sctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  sgrad.addColorStop(0, 'rgba(255,255,255,1)');
+  sgrad.addColorStop(0.35, 'rgba(255,255,255,0.92)');
+  sgrad.addColorStop(0.65, 'rgba(255,255,255,0.28)');
+  sgrad.addColorStop(1, 'rgba(255,255,255,0)');
+  sctx.fillStyle = sgrad;
+  sctx.fillRect(0, 0, 64, 64);
+
+  const starMat = new THREE.PointsMaterial({
+    color: 0xffffff,
+    size: 2.6,
+    map: new THREE.CanvasTexture(starCanvas),
+    sizeAttenuation: true,
+    transparent: true,
+    opacity: 0.9,
+    /* Points cannot sort against each other; writing depth makes whichever
+       drew first punch a hole in the ones behind. */
+    depthWrite: false,
+  });
+  attachStarShader(starMat, !prefersReduced);
   starField = new THREE.Points(starGeo, starMat);
   scene.add(starField);
 
@@ -1271,6 +1321,64 @@ function setView(view) {
 }
 
 document.getElementById('navBrand').addEventListener('click', () => setView('landing'));
+
+/* =============================================================
+   5d. CARD TILT — cards lean toward the cursor
+   ============================================================= */
+
+const TILT_MAX = 7;   // degrees; past ~9 the type starts to look distorted
+const TILT_LIFT = 26; // px toward the viewer
+
+/* Delegated on each page rather than bound per card: the pages hold 16
+   cards between them and will hold more, and one listener per page means
+   nothing to rebind when markup is added. */
+function bindTilt(page) {
+  let active = null;
+  let frame = 0;
+
+  const apply = (card, e) => {
+    const r = card.getBoundingClientRect();
+    /* -0.5..0.5 from the card's own centre. Reading the rect per move keeps
+       it correct while the page scrolls under the pointer. */
+    const px = (e.clientX - r.left) / r.width - 0.5;
+    const py = (e.clientY - r.top) / r.height - 0.5;
+    /* rotateX is driven by the VERTICAL offset and negated: pushing the
+       cursor down should tip the far edge away, and the unnegated version
+       tilts the card the wrong way round. */
+    card.style.setProperty('--ry', (px * TILT_MAX * 2).toFixed(2) + 'deg');
+    card.style.setProperty('--rx', (-py * TILT_MAX * 2).toFixed(2) + 'deg');
+    card.style.setProperty('--tz', TILT_LIFT + 'px');
+    card.style.setProperty('--lx', ((px + 0.5) * 100).toFixed(1) + '%');
+    card.style.setProperty('--ly', ((py + 0.5) * 100).toFixed(1) + '%');
+  };
+
+  const clear = (card) => {
+    card.classList.remove('is-tilting');
+    ['--rx', '--ry', '--tz', '--lx', '--ly'].forEach((v) => card.style.removeProperty(v));
+  };
+
+  page.addEventListener('pointermove', (e) => {
+    const card = e.target.closest('.bento-card, .project-card');
+    if (card !== active) {
+      if (active) clear(active);
+      active = card;
+      if (card) card.classList.add('is-tilting');
+    }
+    if (!card) return;
+    /* One write per frame. pointermove can fire well above the refresh
+       rate, and every extra write is a layout the browser throws away. */
+    if (frame) return;
+    frame = requestAnimationFrame(() => { frame = 0; if (active) apply(active, e); });
+  });
+
+  /* pointerleave on the page, not the card: leaving via the gap between two
+     cards fires no card-level leave event, so a card could stay tilted. */
+  page.addEventListener('pointerleave', () => { if (active) { clear(active); active = null; } });
+}
+
+if (!prefersReduced) {
+  NAV_TABS.forEach((t) => { if (t.node) bindTilt(t.node); });
+}
 
 /* Any control anywhere can route to a view by carrying data-goto. Resolved
    against the same page elements the rail uses, so a view is offered or
